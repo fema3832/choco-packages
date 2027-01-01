@@ -16,8 +16,13 @@
     <description>TinyWall is a free, lightweight and non-intrusive firewall for Windows. It blocks all
 connections by default and lets you whitelist applications from its tray menu instead of showing popups.
 
-Installed from the official MSI (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM),
-silently with msiexec (`/qn /norestart`).
+Installed from the official MSI (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM)
+with Chocolatey's built-in MSI helper (`Install-ChocolateyPackage`, `/qn /norestart`).
+
+Requirements (enforced by the vendor MSI's own launch conditions): Windows 10 version 21H2 (build 19044) or
+newer (or Windows 11), and .NET Framework 4.8 or later. Windows Server 2019 (build 17763, the OS of the
+Chocolatey package verifier test environment) is not supported by the vendor MSI: Windows Installer rejects
+the install there (error 1603), and the install script stops with a clear message before downloading.
 
 Package id note: this package is published as `tinywall-maintained` because the short community repository id
 `tinywall` already belongs to another maintainer (last updated 2023, TinyWall 3.3.1). The `-maintained`

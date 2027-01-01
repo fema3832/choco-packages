@@ -16,6 +16,16 @@ if ($isArm64) {
     $checksum = $packageSha256Arm64
 }
 
+# The vendor MSI enforces two launch conditions: Windows 10 version 21H2 (build 19044) or newer, and
+# .NET Framework 4.8 or later. Check the OS build first so unsupported systems (e.g. Windows Server 2019,
+# build 17763, which the Chocolatey package verifier runs on) get an actionable message instead of a generic
+# Windows Installer error 1603 from the MSI launch condition.
+$osBuild = [Environment]::OSVersion.Version.Build
+if ($osBuild -lt 19044) {
+    throw ("TinyWall $packageVersion requires Windows 10 version 21H2 (build 19044) or newer (and .NET Framework 4.8); " +
+           "this system is Windows build $osBuild, which the vendor MSI does not support.")
+}
+
 $packageArgs = @{
     packageName    = $env:ChocolateyPackageName
     fileType       = 'msi'

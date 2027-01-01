@@ -196,8 +196,13 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 * Package id is `tinywall-maintained`: the short community repository id `tinywall` already belongs to another
   maintainer (last updated 2023, TinyWall 3.3.1), so the package is published under this id.
 * Official MSI, architecture-aware (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM),
-  installed with `/qn /norestart`. MSI major upgrade support means `choco upgrade tinywall-maintained` upgrades
-  silently.
+  installed with Chocolatey's built-in MSI helper (`Install-ChocolateyPackage`, `/qn /norestart`). MSI major
+  upgrade support means `choco upgrade tinywall-maintained` upgrades silently.
+* **Requirements (vendor MSI launch conditions)**: Windows 10 version 21H2 (build 19044) or newer (or
+  Windows 11) and .NET Framework 4.8 or later. The install script checks the OS build first and stops with a
+  clear message on older systems. The **Chocolatey verifier runs on Windows Server 2019 (build 17763)**, which
+  the vendor MSI does not support (Windows Installer error 1603) - the package therefore needs a verification
+  bypass requested from the maintainer account via the review comments on chocolatey.org.
 * **TinyWall blocks network access by default** for every application that is not whitelisted (it
   auto-whitelists a set of well-known applications on install). Do not install it over a remote session and
   whitelist what you need (browser, games, `powershell.exe`, `git.exe`, `choco.exe`, …) in the TinyWall tray menu.
