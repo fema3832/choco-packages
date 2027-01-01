@@ -7,7 +7,7 @@ Bitdefender extras and optionally upgrades the installed managed packages.
 .DESCRIPTION
 For every managed package the latest vendor artefact is resolved (version, URL, SHA256):
 
-  bitdefender-free             download.bitdefender.com online kit (ETag/Last-Modified + SHA256, date version)
+  bitdefender-maintained             download.bitdefender.com online kit (ETag/Last-Modified + SHA256, date version)
   tinywall-maintained            tinywall.pados.hu MSI (x86/x64 + arm64: MSI ProductVersion + SHA256)
   universal-audio-volt-driver  uaudio.com/apps/volt-control/win/installer redirect (Volt_Control_<ver>_Win.zip)
 
@@ -17,7 +17,7 @@ PACKAGE-METADATA block of tools\chocolateyinstall.ps1) and all packages are re-p
 
 Every run also sweeps the Bitdefender extras (Bitdefender VPN and any other product that Bitdefender's Agent
 pushes next to Antivirus Free, plus the embedded SafePay module) with
-packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1 - only when Bitdefender Antivirus Free is
+packages\bitdefender-maintained\tools\cleanup-bitdefender-extras.ps1 - only when Bitdefender Antivirus Free is
 installed.
 
 With -InstallUpdates every managed package that is currently installed is upgraded from the local feed with
@@ -265,7 +265,7 @@ function Test-BitdefenderAvFreeInstalled {
 
 function Invoke-BitdefenderExtrasCleanup {
     # Bitdefender's Agent can push extra products (VPN, ...) at any time; sweep them on every run.
-    $cleanup = Join-Path $Packages 'bitdefender-free\tools\cleanup-bitdefender-extras.ps1'
+    $cleanup = Join-Path $Packages 'bitdefender-maintained\tools\cleanup-bitdefender-extras.ps1'
     if (-not (Test-Path -LiteralPath $cleanup)) { return }
     if (-not (Test-BitdefenderAvFreeInstalled)) {
         Write-Log 'bitdefender-cleanup : Bitdefender Antivirus Free is not installed - nothing to sweep.'
@@ -285,11 +285,11 @@ function Invoke-BitdefenderExtrasCleanup {
 }
 
 # ---------------------------------------------------------------------------------------------------------
-# Package refresh: bitdefender-free
+# Package refresh: bitdefender-maintained
 # ---------------------------------------------------------------------------------------------------------
 
-function Update-BitdefenderFree {
-    $id = 'bitdefender-free'
+function Update-BitdefenderMaintained {
+    $id = 'bitdefender-maintained'
     $pkgDir = Join-Path $Packages $id
     $ps1 = Join-Path $pkgDir 'tools\chocolateyinstall.ps1'
     $nuspec = Join-Path $pkgDir "$id.nuspec"
@@ -526,7 +526,7 @@ function Update-VoltDriver {
 Write-Log ("=== update.ps1 start (InstallUpdates={0}, Force={1}, CheckOnly={2}) ===" -f $InstallUpdates, $Force, $CheckOnly)
 
 $managed = @(
-    [pscustomobject]@{ Id = 'bitdefender-free';            Fn = 'Update-BitdefenderFree' },
+    [pscustomobject]@{ Id = 'bitdefender-maintained';            Fn = 'Update-BitdefenderMaintained' },
     [pscustomobject]@{ Id = 'tinywall-maintained';           Fn = 'Update-TinyWall' },
     [pscustomobject]@{ Id = 'universal-audio-volt-driver'; Fn = 'Update-VoltDriver' }
 )

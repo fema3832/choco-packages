@@ -16,14 +16,14 @@ Needs a chocolatey.org account and its API key (https://community.chocolatey.org
 * The key is never written to this repository or to the log files of this script.
 
 Notes for moderation:
-* `bitdefender-free`, `universal-audio-volt-driver` and `tinywall-maintained` are ids owned by this repository.
+* `bitdefender-maintained`, `universal-audio-volt-driver` and `tinywall-maintained` are ids owned by this repository.
 * The community id `tinywall` already belongs to another maintainer, so TinyWall is published as
   `tinywall-maintained`. When a pending version failed automated verification, fix the package and push the
   same version again (the resubmission replaces the pending version). Use -Id to publish a subset:
-      .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver,tinywall-maintained
+      .\publish-community.ps1 -Id bitdefender-maintained,universal-audio-volt-driver,tinywall-maintained
 
 .EXAMPLE
-.\publish-community.ps1 -PromptKey -Id bitdefender-free,tinywall-maintained
+.\publish-community.ps1 -PromptKey -Id bitdefender-maintained,tinywall-maintained
 #>
 [CmdletBinding()]
 param(

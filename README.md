@@ -5,7 +5,7 @@ up to date straight from the vendors' official download sources:
 
 | Package id | Software | Vendor artefact | Version source |
 |---|---|---|---|
-| `bitdefender-free` | Bitdefender Antivirus Free | `download.bitdefender.com/windows/installer/en-us/bitdefender_avfree.exe` | HTTP `Last-Modified` date (`yyyy.M.d`) + SHA256 |
+| `bitdefender-maintained` | Bitdefender Antivirus Free | `download.bitdefender.com/windows/installer/en-us/bitdefender_avfree.exe` | HTTP `Last-Modified` date (`yyyy.M.d`) + SHA256 |
 | `universal-audio-volt-driver` | Universal Audio Volt USB audio driver (extraction + conditional install) | `uaudio.com/apps/volt-control/win/installer` → `builds.uaudio.com/apps/Volt_Control/Volt_Control_<v>_Win.zip` | version in the file name + SHA256 |
 | `tinywall-maintained` | TinyWall firewall | `tinywall.pados.hu/files/TinyWall_x86.msi` (+ `TinyWall_arm64.msi`) | MSI `ProductVersion` + SHA256 |
 
@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File .\install-source.ps1
 # 3. install packages from the local feed
 choco install universal-audio-volt-driver -y
 choco install tinywall-maintained -y           # read the TinyWall note below first!
-choco install bitdefender-free -y            # read the Bitdefender note below first!
+choco install bitdefender-maintained -y            # read the Bitdefender note below first!
 ```
 
 `install-source.ps1` adds the Chocolatey source `choco-packages` -> `.\feed`, so `choco install <id>` /
@@ -63,7 +63,7 @@ the `.nupkg` files** into `feed\` and commits both to this repository. On the PC
 **1. GitHub Actions — `.github/workflows/update-packages.yml`** (`windows-latest`):
 
 - resolves the latest vendor artefact for each package:
-  - `bitdefender-free`: `HEAD` on the kit URL -> `ETag`/`Last-Modified`; downloads the kit and compares the
+  - `bitdefender-maintained`: `HEAD` on the kit URL -> `ETag`/`Last-Modified`; downloads the kit and compares the
     SHA256; a new hash produces a new date version (`yyyy.M.d`, or `.1`, `.2`, ... when the same date changes again);
   - `tinywall-maintained`: downloads both MSIs, reads the MSI `ProductVersion` (package version `x.y.z`) and hashes them;
   - `universal-audio-volt-driver`: resolves the redirect chain of the official installer link to
@@ -81,7 +81,7 @@ the `.nupkg` files** into `feed\` and commits both to this repository. On the PC
 # get the packages GitHub Actions built (read-only, public repo)
 git -C C:\Users\fema3832\choco-packages pull --ff-only
 # upgrade the installed managed packages from the committed feed
-choco upgrade universal-audio-volt-driver -y      # whatever is installed: bitdefender-free / tinywall-maintained / universal-audio-volt-driver
+choco upgrade universal-audio-volt-driver -y      # whatever is installed: bitdefender-maintained / tinywall-maintained / universal-audio-volt-driver
 ```
 
 `install-source.ps1` (elevated, once) registers the Chocolatey source `choco-packages` -> `.\feed`, so
@@ -141,15 +141,15 @@ C:\ProgramData\UAVoltDriver\
   UA Connect is left untouched.
 * UA Connect itself is neither required nor installed.
 
-### bitdefender-free
+### bitdefender-maintained
 
 Runs Bitdefender's official online kit with `/silent`, then automatically removes the extras Bitdefender
 bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 
-* **Community id**: an older `bitdefenderavfree` package (Bitdefender Antivirus Free Edition 1.0.20.1083,
-  published 2013-10-13, legacy standalone installer whose download URL returns HTTP 404) exists on the
-  Chocolatey community repository; this one is a separate, actively maintained package published under its
-  own id `bitdefender-free`.
+* **Community id**: published as `bitdefender-maintained` instead of `bitdefender-free` to avoid confusion
+  with the older, unrelated `bitdefenderavfree` package (Bitdefender Antivirus Free Edition 1.0.20.1083,
+  published 2013-10-13, legacy standalone installer whose download URL returns HTTP 404) on the Chocolatey
+  community repository. This one is a separate, actively maintained package.
 
 * **Not a completely unattended install (`notsilent`)**: the kit's `/silent` switch only silences the
   **Bitdefender Agent** installation. The **Bitdefender Antivirus Free** product setup (`Bitdefender Install
@@ -161,24 +161,24 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 * On **Windows Server / non-interactive sessions** (e.g. the Chocolatey verifier's container) the product
   setup cannot run: the package then only completes the vendor's silent Agent installation, logs a warning
   and returns success - it does not wait for or fail on the product setup there.
-* **Reboot before reinstalling**: after `choco uninstall bitdefender-free` Bitdefender leaves pending file
+* **Reboot before reinstalling**: after `choco uninstall bitdefender-maintained` Bitdefender leaves pending file
   renames/drivers behind, and the Agent defers the product setup until a reboot. Reinstalling before that
   reboot ends with "only the Bitdefender Agent is installed" and a failed package install — reboot first,
-  then `choco install bitdefender-free -y --force`.
+  then `choco install bitdefender-maintained -y --force`.
 * Bitdefender's Agent pushes extra products, most notably **Bitdefender VPN** (and possibly others such as
   Parental Control). The package's `cleanup-bitdefender-extras.ps1` removes **every Bitdefender product
   except Antivirus Free and the Agent** right after the install/upgrade of the package (after a short grace
   period on fresh installs). If Bitdefender pushes an extra product later (e.g. with a product update), run
-  `packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1` from an elevated PowerShell - it is safe
+  `packages\bitdefender-maintained\tools\cleanup-bitdefender-extras.ps1` from an elevated PowerShell - it is safe
   to run repeatedly (and can be scheduled if wanted).
 * **SafePay**: not a separate product, but a browser module embedded in the Bitdefender Security App
   (`C:\Program Files\Bitdefender\Bitdefender Security App\Safepay`, service `BDSafepaySrv`, several hundred
   MB). The cleanup script tries to remove it too, but Bitdefender's self-protection denies the deletion
   (and re-creates the service) while self-protection is on. A blocked attempt is recorded in
-  `C:\ProgramData\bitdefender-free\cleanup-state.json` and not retried for 7 days, so the running antivirus
+  `C:\ProgramData\bitdefender-maintained\cleanup-state.json` and not retried for 7 days, so the running antivirus
   is not disturbed on every daily sweep. To remove SafePay: switch self-protection off in Bitdefender
   (Settings → Protection), then run
-  `powershell -ExecutionPolicy Bypass -File packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1 -Force`
+  `powershell -ExecutionPolicy Bypass -File packages\bitdefender-maintained\tools\cleanup-bitdefender-extras.ps1 -Force`
   from an elevated PowerShell (`-Force` overrides the 7-day back-off; the daily sweep alone retries weekly).
 * Cleanup safety: the sweep only deletes leftover folders that live below Program Files and are not a
   Bitdefender base folder (never `C:\Program Files\Bitdefender` itself, `Bitdefender Security`,
@@ -186,7 +186,7 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 * The Agent may ask you to sign in to (or create) a **Bitdefender Central** account to finish activation of
   the free licence. A reboot is recommended after the first installation so all Bitdefender services start
   cleanly.
-* Silent uninstall (`choco uninstall bitdefender-free -y`) uses Bitdefender's own uninstaller with
+* Silent uninstall (`choco uninstall bitdefender-maintained -y`) uses Bitdefender's own uninstaller with
   `/uninstall /silent` — the Antivirus Free product first (if it is still listed afterwards the script fails
   and leaves the Agent in place), then the Agent. Only Antivirus Free and the Agent are ever touched, never
   a paid Bitdefender edition or other Bitdefender product.
@@ -223,9 +223,9 @@ choco apikey add -s https://push.chocolatey.org/ -k '<API key>'
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\publish-community.ps1
 # only the packages whose ids are new / that you own (comma list is split by the script):
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver,tinywall-maintained
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -Id bitdefender-maintained,universal-audio-volt-driver,tinywall-maintained
 # store the key + publish in one go, with a hidden prompt (nothing in PSReadLine history):
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -PromptKey -Id bitdefender-free,universal-audio-volt-driver,tinywall-maintained
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -PromptKey -Id bitdefender-maintained,universal-audio-volt-driver,tinywall-maintained
 ```
 
 Do **not** pass the key to `choco push --key` directly: Chocolatey records full command lines in
@@ -247,10 +247,9 @@ Community review rules to be aware of: packages must be verified (pinned checksu
 vendor binaries without distribution rights (these packages download from the vendor - fine), and a **new
 version of an existing package id can only be pushed by the package's current maintainers**. The community id
 `tinywall` already belongs to another maintainer (TinyWall 3.3.1, 2023), so this repository publishes TinyWall
-as `tinywall-maintained`; `bitdefender-free` and `universal-audio-volt-driver` are new ids as well.
+as `tinywall-maintained`; `bitdefender-maintained` and `universal-audio-volt-driver` are new ids as well.
 
-**Id policy of this repository**: when the plain software name already exists on the community repository
-under another maintainer, the package is published with a `-maintained` suffix (e.g. `tinywall-maintained`);
-otherwise a plain unique id is used. An older, unrelated `bitdefenderavfree` package (Bitdefender Antivirus
-Free Edition 1.0.20.1083, 2013, legacy standalone installer) exists on the community repository as well, but
-the plain id `bitdefender-free` was free and is used for the current package.
+**Id policy of this repository**: a package is published with a `-maintained` suffix when the plain id
+belongs to another maintainer (`tinywall` -> `tinywall-maintained`) or when the plain id would be easy to
+confuse with an existing third-party community package (`bitdefender-free` vs. the old `bitdefenderavfree`,
+2013 -> `bitdefender-maintained`). Otherwise a plain unique id is used (`universal-audio-volt-driver`).

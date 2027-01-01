@@ -106,7 +106,7 @@ if (-not $alreadyInstalled) {
             # setup until the pending file renames / driver state are cleared by a reboot. Fail loudly instead of
             # letting Chocolatey report a successful install without the antivirus product.
             throw ('Bitdefender Antivirus Free product setup did not finish within 12 minutes - only the Bitdefender Agent is installed. ' +
-                   'After a previous Bitdefender uninstall a reboot is usually required before reinstalling: reboot, then run "choco install bitdefender-free -y --force".')
+                   'After a previous Bitdefender uninstall a reboot is usually required before reinstalling: reboot, then run "choco install bitdefender-maintained -y --force".')
         }
         Write-Host 'Bitdefender Antivirus Free product setup finished.'
         Start-Sleep -Seconds 45   # short grace period for the Agent's extra-product pushes

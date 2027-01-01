@@ -5,7 +5,7 @@ Generates the package icons (icons\<id>.png) used by the nuspec <iconUrl> entrie
 
 .DESCRIPTION
 Draws three 128x128 PNG icons with System.Drawing (no external dependencies, deterministic output):
-  bitdefender-free.png            red rounded square + white "B"
+  bitdefender-maintained.png            red rounded square + white "B"
   universal-audio-volt-driver.png dark rounded square + "UA" and "VOLT"
   tinywall.png                    slate rounded square with a brick wall
 
@@ -91,10 +91,10 @@ function Save-IconCanvas {
     Write-Host "wrote $target"
 }
 
-# --- bitdefender-free: red rounded square + white "B" ------------------------------------------------------
+# --- bitdefender-maintained: red rounded square + white "B" ------------------------------------------------------
 $c = New-IconCanvas -ColorTop '#F04438' -ColorBottom '#B01018'
 Show-Text -Graphics $c.Graphics -Text 'B' -FontSizePx 86 -CenterX 64 -CenterY 66 -ColorHex '#FFFFFF' -Bold
-Save-IconCanvas -Canvas $c -FileName 'bitdefender-free.png'
+Save-IconCanvas -Canvas $c -FileName 'bitdefender-maintained.png'
 
 # --- universal-audio-volt-driver: dark rounded square + "UA" / "VOLT" ----------------------------------------
 $c = New-IconCanvas -ColorTop '#2E3440' -ColorBottom '#11151C'

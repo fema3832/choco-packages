@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
-    <id>bitdefender-free</id>
+    <id>bitdefender-maintained</id>
     <version>2026.12.18</version>
     <title>Bitdefender Antivirus Free</title>
     <authors>Bitdefender</authors>
@@ -9,8 +9,8 @@
     <projectUrl>https://www.bitdefender.com/en-us/consumer/free-antivirus</projectUrl>
     <licenseUrl>https://www.bitdefender.com/site/view/legal-terms.html</licenseUrl>
     <docsUrl>https://www.bitdefender.com/consumer/support/</docsUrl>
-    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/bitdefender-free</packageSourceUrl>
-    <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/bitdefender-free.png</iconUrl>
+    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/bitdefender-maintained</packageSourceUrl>
+    <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/bitdefender-maintained.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Bitdefender Antivirus Free for Windows, installed with Bitdefender's official online kit
 (`bitdefender_avfree.exe` from download.bitdefender.com) verified by SHA256.
@@ -19,11 +19,12 @@ The kit always fetches the current Bitdefender Agent and Antivirus Free build du
 package version is date based (`yyyy.M.d` taken from the installer's HTTP Last-Modified header) and is
 bumped automatically by `update.ps1` whenever Bitdefender publishes a new kit.
 
-Community id note: an older, unmaintained `bitdefenderavfree` package (Bitdefender Antivirus Free Edition
-1.0.20.1083, published 2013, legacy standalone installer with a dead download URL) exists on the Chocolatey
-community repository. This is a separate, actively maintained package with its own id `bitdefender-free`
-(the plain id was free; this repository uses a `-maintained` suffix only when the plain id is already taken
-by another maintainer).
+Package id note: this package is published as `bitdefender-maintained`. The short id `bitdefender-free` was
+free, but it is easy to confuse with the older, unrelated `bitdefenderavfree` package (Bitdefender Antivirus
+Free Edition 1.0.20.1083, published 2013-10-13, legacy standalone installer whose download URL returns
+HTTP 404) on the Chocolatey community repository. This repository publishes a package with a `-maintained`
+suffix whenever the plain id belongs to another maintainer or would be ambiguous with an existing community
+package.
 
 IMPORTANT - not a completely unattended install (`notsilent`):
 * `bitdefender_avfree.exe /silent` installs the Bitdefender Agent silently, but the Antivirus Free product
@@ -39,14 +40,14 @@ IMPORTANT - not a completely unattended install (`notsilent`):
 
 What the install script does beyond running the kit:
 * Bitdefender's Agent pushes extra products next to Antivirus Free (e.g. Bitdefender VPN). Right after the
-  setup - and again on every daily update run - `cleanup-bitdefender-extras.ps1` removes every Bitdefender
-  product except Antivirus Free and the Agent (with the product's own `/uninstall /silent`).
+  setup/upgrade of the package `cleanup-bitdefender-extras.ps1` removes every Bitdefender product except
+  Antivirus Free and the Agent (with the product's own `/uninstall /silent`).
 * The embedded SafePay module of the Bitdefender Security App is also removed when Bitdefender's
   self-protection allows it; while self-protection is on, Bitdefender denies the deletion and the script logs
   a warning.
 * A reboot is recommended after the first installation.
 
-Silent uninstall: `choco uninstall bitdefender-free -y` (Bitdefender's own `/uninstall /silent` uninstallers;
+Silent uninstall: `choco uninstall bitdefender-maintained -y` (Bitdefender's own `/uninstall /silent` uninstallers;
 only Bitdefender Antivirus Free and Bitdefender Agent are touched).</description>
     <summary>Bitdefender Antivirus Free — free antivirus protection for Windows (extra Bitdefender products removed automatically)</summary>
     <tags>bitdefender antivirus antivirus-free security freeware notsilent</tags>

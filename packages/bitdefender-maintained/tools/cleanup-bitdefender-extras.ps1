@@ -4,7 +4,7 @@
 Removes the Bitdefender extras that Bitdefender's own Agent installs next to Antivirus Free.
 
 .DESCRIPTION
-The bitdefender-free package only wants "Bitdefender Antivirus Free" + "Bitdefender Agent". Bitdefender's
+The bitdefender-maintained package only wants "Bitdefender Antivirus Free" + "Bitdefender Agent". Bitdefender's
 Agent, however, pushes additional products after the product setup (e.g. Bitdefender VPN), and the embedded
 SafePay module of the Bitdefender Security App is not needed either. This script removes them:
 
@@ -17,7 +17,7 @@ SafePay module of the Bitdefender Security App is not needed either. This script
   C:\ProgramData\Bitdefender\Bitdefender Safepay) is removed. SafePay is embedded in the Bitdefender
   Security App and guarded by Bitdefender's self-protection: as long as self-protection is on, Bitdefender
   denies the deletion. The script then records the blocked attempt in
-  C:\ProgramData\bitdefender-free\cleanup-state.json and does NOT touch the SafePay service again for 7 days
+  C:\ProgramData\bitdefender-maintained\cleanup-state.json and does NOT touch the SafePay service again for 7 days
   (or until the folder changes), so the running antivirus is not disturbed on every daily run. After
   self-protection is switched off in Bitdefender (Settings > Protection), run this script manually (or wait
   for the retry) to delete SafePay.
@@ -42,7 +42,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:StateDir  = Join-Path $env:ProgramData 'bitdefender-free'
+$script:StateDir  = Join-Path $env:ProgramData 'bitdefender-maintained'
 $script:StateFile = Join-Path $script:StateDir 'cleanup-state.json'
 
 function Write-CleanupMessage {
@@ -97,7 +97,7 @@ function Get-BitdefenderArpEntries {
 
 function Test-KeepBitdefenderEntry {
     param([Parameter(Mandatory = $true)]$Entry)
-    # What bitdefender-free wants to keep: the antivirus product itself and the Bitdefender Agent.
+    # What bitdefender-maintained wants to keep: the antivirus product itself and the Bitdefender Agent.
     return ($Entry.DisplayName -match '^Bitdefender (Antivirus Free|Agent)\b')
 }
 
