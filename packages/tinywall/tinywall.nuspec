@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>tinywall</id>
+    <version>3.6.1</version>
+    <title>TinyWall</title>
+    <authors>Karoly Pados</authors>
+    <owners>fema3832</owners>
+    <projectUrl>https://tinywall.pados.hu/</projectUrl>
+    <licenseUrl>https://tinywall.pados.hu/faq.php</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>TinyWall is a free, lightweight and non-intrusive firewall for Windows. It blocks all
+connections by default and lets you whitelist applications from its tray menu instead of showing popups.
+
+Installed from the official MSI (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM),
+silently with msiexec (`/qn /norestart`).
+
+IMPORTANT: after installation TinyWall blocks network access for every application that is not whitelisted
+(it auto-whitelists a set of well-known applications such as browsers and Steam). Do not install it over a
+remote session, and whitelist any tool that must reach the network (e.g. powershell.exe for the scheduled
+Chocolatey auto-updater) in the TinyWall tray menu.
+
+Silent install: `choco install tinywall -y`.</description>
+    <summary>TinyWall — free, lightweight, secure-by-default firewall for Windows</summary>
+    <tags>tinywall firewall security admin software-firewall</tags>
+    <copyright>Karoly Pados</copyright>
+    <releaseNotes>3.6.1 (2026-10-21). MSI ProductVersion 3.6.1.0.</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

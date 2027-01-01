@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>bitdefender-free</id>
+    <version>2026.12.18</version>
+    <title>Bitdefender Antivirus Free</title>
+    <authors>Bitdefender</authors>
+    <owners>fema3832</owners>
+    <projectUrl>https://www.bitdefender.com/en-us/consumer/free-antivirus</projectUrl>
+    <licenseUrl>https://www.bitdefender.com/site/view/legal-terms.html</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>Bitdefender Antivirus Free for Windows, installed with Bitdefender's official online kit
+(`bitdefender_avfree.exe` from download.bitdefender.com) verified by SHA256.
+
+The kit always fetches the current Bitdefender Agent and Antivirus Free build during installation, so the
+package version is date based (`yyyy.M.d` taken from the installer's HTTP Last-Modified header) and is
+bumped automatically by `update.ps1` whenever Bitdefender publishes a new kit.
+
+Notes about Bitdefender's own installer behaviour:
+* the kit installs Bitdefender Agent silently (`/silent`) and then runs the Antivirus Free product setup in
+  the logged-on user's session; the kit returns before that background setup has finished;
+* the Agent may ask for a Bitdefender Central sign-in to finish activation and may auto-install the separate
+  Bitdefender VPN product (remove it with `"C:\Program Files\Bitdefender\Bitdefender VPN\installer\installer.exe" /uninstall /silent`);
+* a reboot is recommended after the first installation.
+
+Silent uninstall: `choco uninstall bitdefender-free -y` (Bitdefender's own `/uninstall /silent` uninstallers).</description>
+    <summary>Bitdefender Antivirus Free — free antivirus protection for Windows</summary>
+    <tags>bitdefender antivirus antivirus-free security freeware</tags>
+    <copyright>Bitdefender</copyright>
+    <releaseNotes>Installer last modified 2026-12-18 (sha256 3D730DDE...A465). Installs Bitdefender Agent 27.1.1.62 + Bitdefender Antivirus Free 27.0.67.384.</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>universal-audio-volt-driver</id>
+    <version>1.4.0.89</version>
+    <title>Universal Audio Volt Driver (extraction)</title>
+    <authors>Universal Audio</authors>
+    <owners>fema3832</owners>
+    <projectUrl>https://www.uaudio.com/pages/download-volt</projectUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>Extracts the official Universal Audio Volt USB audio driver package (WDM + ASIO, Thesycon
+TUSBAudio based) from Universal Audio's standalone installer (`https://www.uaudio.com/apps/volt-control/win/installer`,
+the same package UA Connect downloads) and keeps the result in `C:\ProgramData\UAVoltDriver`:
+
+* `Volt_Control_&lt;ver&gt;_Win.zip` — official download (verified by SHA256)
+* `Volt_Control_&lt;ver&gt;_Win.exe` — official UniversalAudio_UsbAudio self-extracting installer
+* `x64\` / `arm64\` — extracted MSI driver packages
+* `driver\x64\` — raw driver payload extracted from the MSI (INF, CAT, SYS, DLL, CPL, setup XML)
+
+If the driver MSI is not installed (or an older version is installed) it is installed silently with msiexec,
+exactly like UA Connect does. If the same or a newer driver is already present (e.g. installed by UA Connect),
+only the extraction is done. Uninstalling the package removes the extracted files and only removes the driver
+when this package was the one that installed it (`state.json`).
+
+UA Connect is NOT required or installed by this package.</description>
+    <summary>Universal Audio Volt USB audio driver — official package extraction (+ conditional driver install)</summary>
+    <tags>universal-audio ua volt driver audio asio usb extraction</tags>
+    <copyright>Universal Audio, Inc.</copyright>
+    <releaseNotes>Volt_Control 1.4.0.89 (driver MSI 1.4.0, 2026-10-29: Universal Audio Volt Driver v6.16.0).</releaseNotes>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

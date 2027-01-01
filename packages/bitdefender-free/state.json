@@ -1,0 +1,10 @@
+{
+    "package":  "bitdefender-free",
+    "version":  "2026.12.18",
+    "url":  "https://download.bitdefender.com/windows/installer/en-us/bitdefender_avfree.exe",
+    "checksum":  "3D730DDE89E94CA5A218B87401396EB825172FBFBAF52587E264432EA7D1A465",
+    "etag":  "\"6b24f4b9-16a1bb0\"",
+    "lastModified":  "Fri, 18 Dec 2026 08:54:17 GMT",
+    "remoteStamp":  "\"6b24f4b9-16a1bb0\"|Fri, 18 Dec 2026 08:54:17 GMT",
+    "checkedAt":  "2027-01-01T13:13:23.1458740+01:00"
+}

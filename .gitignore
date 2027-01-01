@@ -1,0 +1,11 @@
+# Built packages and run logs are generated (build.ps1 / update.ps1)
+feed/*.nupkg
+feed/*.nupkg.checksum
+logs/
+
+# OS / editor junk
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+.vs/
