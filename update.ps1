@@ -24,9 +24,10 @@ With -InstallUpdates every managed package that is currently installed is upgrad
 `choco upgrade <id> -y --source .\feed` (packages that are not installed are left alone).
 
 Re-running the script without -Force is cheap and idempotent. It is run by GitHub Actions
-(.github/workflows/update-packages.yml), which commits the refreshed definitions to the repository; the
-local machine does NOT poll the vendors - its scheduled task runs sync-local.ps1 instead (pull, build,
-choco upgrade, Bitdefender cleanup). Running update.ps1 manually still works for maintainers.
+(.github/workflows/update-packages.yml), which builds the packages into feed\ and commits both the refreshed
+definitions and the built .nupkg files to the repository. Nothing is polled, built or re-packed on the PC:
+there you only `git pull` and `choco upgrade <id>` from the committed feed. Running update.ps1 manually still
+works for maintainers (e.g. -CheckOnly or to test a change).
 
 .PARAMETER InstallUpdates
 After refreshing the definitions, run `choco upgrade` for each installed managed package.
