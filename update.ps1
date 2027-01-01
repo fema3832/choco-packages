@@ -407,8 +407,11 @@ function Update-TinyWall {
     $newVer = $v.ToString()
     if ($v.Revision -eq 0) { $newVer = "{0}.{1}.{2}" -f $v.Major, $v.Minor, $v.Build }
 
-    $changed = ($newVer -ne $curVer) -or ($sha -ne $curSha) -or ($shaArm -ne $curShaArm) -or ($urlCross -ne $curUrl) -or ($urlArm -ne $curUrlArm)
-    if ($changed -and $newVer -eq $curVer) {
+    # "changed" is decided by the artefacts themselves (checksums / URLs), never by comparing the MSI version
+    # with the package version: the package version can legitimately be higher after a metadata-only bump
+    # (e.g. adding an iconUrl), and GitHub Actions has no persisted state cache to short-circuit on.
+    $changed = ($sha -ne $curSha) -or ($shaArm -ne $curShaArm) -or ($urlCross -ne $curUrl) -or ($urlArm -ne $curUrlArm)
+    if ($changed -and (ConvertTo-CompareVersion $newVer) -le (ConvertTo-CompareVersion $curVer)) {
         $newVer = Get-NextRevisionVersion $curVer
         Write-Log "$id : artefact changed without an MSI version bump (MSI $msiVer) -> package revision $newVer" 'WARN'
     }
@@ -474,11 +477,12 @@ function Update-VoltDriver {
         return [pscustomobject]@{ Id = $id; Version = $curVer; Changed = $false }
     }
 
-    $newSha = $curSha
-    $changed = ($newVer -ne $curVer) -or ($finalUri -ne $curUrl)
     Write-Log "$id : downloading $finalUri to verify SHA256..."
     $newSha = Get-RemoteSha256 -Uri $finalUri
-    if ($newSha -ne $curSha) { $changed = $true }
+    # "changed" is decided by the artefact itself (checksum / URL), never by comparing the vendor version
+    # with the package version: the package version can legitimately be higher after a metadata-only bump
+    # (e.g. adding an iconUrl), and GitHub Actions has no persisted state cache to short-circuit on.
+    $changed = ($newSha -ne $curSha) -or ($finalUri -ne $curUrl)
 
     if ($changed -and (ConvertTo-CompareVersion $newVer) -le (ConvertTo-CompareVersion $curVer)) {
         $newVer = Get-NextRevisionVersion $curVer
