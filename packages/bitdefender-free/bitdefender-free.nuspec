@@ -19,6 +19,12 @@ The kit always fetches the current Bitdefender Agent and Antivirus Free build du
 package version is date based (`yyyy.M.d` taken from the installer's HTTP Last-Modified header) and is
 bumped automatically by `update.ps1` whenever Bitdefender publishes a new kit.
 
+Community id note: an older, unmaintained `bitdefenderavfree` package (Bitdefender Antivirus Free Edition
+1.0.20.1083, published 2013, legacy standalone installer with a dead download URL) exists on the Chocolatey
+community repository. This is a separate, actively maintained package with its own id `bitdefender-free`
+(the plain id was free; this repository uses a `-maintained` suffix only when the plain id is already taken
+by another maintainer).
+
 IMPORTANT - not a completely unattended install (`notsilent`):
 * `bitdefender_avfree.exe /silent` installs the Bitdefender Agent silently, but the Antivirus Free product
   setup (`Bitdefender Install Window`) is started by the Agent in the logged-on user's desktop session, takes

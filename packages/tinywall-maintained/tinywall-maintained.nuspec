@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
-    <id>tinywall-firewall</id>
+    <id>tinywall-maintained</id>
     <version>3.6.1</version>
     <title>TinyWall</title>
     <authors>Karoly Pados</authors>
@@ -10,7 +10,7 @@
     <licenseUrl>https://www.gnu.org/licenses/gpl-3.0.html</licenseUrl>
     <projectSourceUrl>https://github.com/pylorak/TinyWall</projectSourceUrl>
     <bugTrackerUrl>https://github.com/pylorak/TinyWall/issues</bugTrackerUrl>
-    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/tinywall-firewall</packageSourceUrl>
+    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/tinywall-maintained</packageSourceUrl>
     <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/tinywall.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>TinyWall is a free, lightweight and non-intrusive firewall for Windows. It blocks all
@@ -19,15 +19,17 @@ connections by default and lets you whitelist applications from its tray menu in
 Installed from the official MSI (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM),
 silently with msiexec (`/qn /norestart`).
 
-Package id note: this package is published as `tinywall-firewall` because the short community repository id
-`tinywall` already belongs to another maintainer (last updated 2023, TinyWall 3.3.1).
+Package id note: this package is published as `tinywall-maintained` because the short community repository id
+`tinywall` already belongs to another maintainer (last updated 2023, TinyWall 3.3.1). The `-maintained`
+suffix is used for packages of this repository whose plain software name is already taken on the community
+repository by another maintainer.
 
 IMPORTANT: after installation TinyWall blocks network access for every application that is not whitelisted
 (it auto-whitelists a set of well-known applications such as browsers and Steam). Do not install it over a
 remote session, and whitelist any tool that must reach the network (e.g. powershell.exe, git.exe, choco.exe)
 in the TinyWall tray menu.
 
-Silent install: `choco install tinywall-firewall -y`.</description>
+Silent install: `choco install tinywall-maintained -y`.</description>
     <summary>TinyWall — free, lightweight, secure-by-default firewall for Windows</summary>
     <tags>tinywall firewall security admin software-firewall</tags>
     <copyright>Karoly Pados</copyright>
