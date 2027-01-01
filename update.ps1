@@ -23,8 +23,10 @@ installed.
 With -InstallUpdates every managed package that is currently installed is upgraded from the local feed with
 `choco upgrade <id> -y --source .\feed` (packages that are not installed are left alone).
 
-Re-running the script without -Force is cheap and idempotent; this is what the scheduled task
-"ChocoPackages-AutoUpdate" runs daily.
+Re-running the script without -Force is cheap and idempotent. It is run by GitHub Actions
+(.github/workflows/update-packages.yml), which commits the refreshed definitions to the repository; the
+local machine does NOT poll the vendors - its scheduled task runs sync-local.ps1 instead (pull, build,
+choco upgrade, Bitdefender cleanup). Running update.ps1 manually still works for maintainers.
 
 .PARAMETER InstallUpdates
 After refreshing the definitions, run `choco upgrade` for each installed managed package.

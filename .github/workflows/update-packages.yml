@@ -1,0 +1,72 @@
+name: Refresh Chocolatey package definitions
+
+# Checks the vendors for newer releases and refreshes the package definitions in this repository.
+# Runs on GitHub's runners - no vendor polling happens on the maintainer's PC.
+# The local machine only pulls the refreshed definitions and upgrades its installed packages
+# (sync-local.ps1, scheduled by install-schedule.ps1).
+
+on:
+  schedule:
+    - cron: '17 3 * * *'   # daily, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-package-definitions
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify Chocolatey and 7-Zip availability
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco --version
+          if (-not (Test-Path -LiteralPath (Join-Path $env:ChocolateyInstall 'tools\7z.exe'))) {
+            throw '7z.exe not found in the Chocolatey installation.'
+          }
+
+      - name: Refresh package definitions from the vendors
+        shell: powershell
+        run: |
+          .\update.ps1
+          if ($LASTEXITCODE -ne 0) { throw "update.ps1 failed with exit code $LASTEXITCODE" }
+
+      - name: Show working tree changes
+        shell: powershell
+        run: git status --short
+
+      - name: Commit and push refreshed definitions
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'No package changes - nothing to commit.'
+            exit 0
+          }
+          git commit -m 'Auto-refresh package definitions (vendor version / checksum change)'
+          git push
+
+      - name: Upload update logs and built packages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-output
+          path: |
+            logs/
+            feed/
+          if-no-files-found: ignore
+          retention-days: 14

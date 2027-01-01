@@ -9,7 +9,11 @@ Registers the local Chocolatey source and the daily auto-update scheduled task (
 2. Registers the scheduled task "ChocoPackages-AutoUpdate" for the current user (highest privileges, runs
    only while the user is logged on, daily at 03:30 + at logon, starts when available after a missed run).
    The task executes:
-       powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\update.ps1 -InstallUpdates
+       powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\sync-local.ps1
+   sync-local.ps1 does NOT poll the vendors: the vendor version / checksum checks run in GitHub Actions
+   (.github/workflows/update-packages.yml) which commits refreshed definitions to the repository; the task
+   only pulls those definitions (git fetch + merge --ff-only), re-packs the local feed and upgrades the
+   installed managed packages from it.
    It runs in the user's own session on purpose: Bitdefender's product setup needs the interactive session
    when `choco upgrade bitdefender-free` runs.
 
@@ -37,7 +41,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 
 $root = $PSScriptRoot
 $feed = Join-Path $root 'feed'
-$updateScript = Join-Path $root 'update.ps1'
+$syncScript = Join-Path $root 'sync-local.ps1'
 $choco = 'choco.exe'
 if ($env:ChocolateyInstall) {
     $candidate = Join-Path $env:ChocolateyInstall 'bin\choco.exe'
@@ -87,7 +91,7 @@ if ($Uninstall) {
     return
 }
 
-if (-not (Test-Path -LiteralPath $updateScript)) { throw "update.ps1 not found at '$updateScript'." }
+if (-not (Test-Path -LiteralPath $syncScript)) { throw "sync-local.ps1 not found at '$syncScript'." }
 if (-not (Test-Path -LiteralPath $feed)) { New-Item -ItemType Directory -Force -Path $feed | Out-Null }
 
 # 1) Local Chocolatey source
@@ -110,14 +114,14 @@ if ($code -ne 0) { throw "choco source add failed (exit $code)." }
 # 2) Scheduled task in the current user's session (highest privileges), daily + at logon, catches up missed runs
 $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$updateScript`" -InstallUpdates"
+$arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$syncScript`""
 $action = New-ScheduledTaskAction -Execute $psExe -Argument $arguments -WorkingDirectory $root
 $daily = New-ScheduledTaskTrigger -Daily -At $At
 $atLogon = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
     -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
 $taskPrincipal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Highest
-$description = "Refreshes the local Chocolatey packages in $root, sweeps Bitdefender extras and upgrades installed managed packages (bitdefender-free, tinywall, universal-audio-volt-driver)."
+$description = "Pulls the GitHub-refreshed Chocolatey package definitions in $root, re-packs the local feed, sweeps Bitdefender extras and upgrades installed managed packages (bitdefender-free, tinywall, universal-audio-volt-driver)."
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($daily, $atLogon) -Settings $settings `
     -Principal $taskPrincipal -Description $description -Force | Out-Host
