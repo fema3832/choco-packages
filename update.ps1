@@ -449,25 +449,34 @@ function Update-VoltDriver {
     $pkgDir = Join-Path $Packages $id
     $ps1 = Join-Path $pkgDir 'tools\chocolateyinstall.ps1'
     $nuspec = Join-Path $pkgDir "$id.nuspec"
+    $stateFile = Join-Path $pkgDir 'state.json'
     $sourceUrl = 'https://www.uaudio.com/apps/volt-control/win/installer'
 
     $curVer = Get-NuspecVersion $nuspec
     $curSha = Get-MetadataValue $ps1 'packageSha256'
     $curUrl = Get-MetadataValue $ps1 'packageUrl'
+    $state = $null
+    if (Test-Path -LiteralPath $stateFile) {
+        try { $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json } catch { $state = $null }
+    }
 
     $head = Get-WebHead -Uri $sourceUrl
     $finalUri = $head.FinalUri
     $m = [regex]::Match($finalUri, '/Volt_Control_(\d+)_(\d+)_(\d+)_(\d+)_Win\.zip$')
     if (-not $m.Success) { throw "Unexpected Volt installer location after redirect: $finalUri" }
     $newVer = "{0}.{1}.{2}.{3}" -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value, $m.Groups[4].Value
+    $stamp = "{0}|{1}" -f $head.ETag, $head.LastModified
+    if (-not $Force -and $stamp -ne '|' -and $state -and (Get-OptionalProperty $state 'remoteStamp') -eq $stamp -and
+        (Get-OptionalProperty $state 'checksum') -eq $curSha -and (Get-OptionalProperty $state 'url') -eq $curUrl) {
+        Write-Log "$id : up to date ($curVer) - installer unchanged since last check (ETag/Last-Modified match)."
+        return [pscustomobject]@{ Id = $id; Version = $curVer; Changed = $false }
+    }
+
     $newSha = $curSha
     $changed = ($newVer -ne $curVer) -or ($finalUri -ne $curUrl)
-
-    if ($changed -or $Force) {
-        Write-Log "$id : downloading $finalUri to verify SHA256..."
-        $newSha = Get-RemoteSha256 -Uri $finalUri
-        if ($newSha -ne $curSha) { $changed = $true }
-    }
+    Write-Log "$id : downloading $finalUri to verify SHA256..."
+    $newSha = Get-RemoteSha256 -Uri $finalUri
+    if ($newSha -ne $curSha) { $changed = $true }
 
     if ($changed -and (ConvertTo-CompareVersion $newVer) -le (ConvertTo-CompareVersion $curVer)) {
         $newVer = Get-NextRevisionVersion $curVer
@@ -480,6 +489,18 @@ function Update-VoltDriver {
         Set-MetadataValue -File $ps1 -Name 'packageVersion' -Value $newVer
         Set-MetadataValue -File $ps1 -Name 'packageUrl' -Value $finalUri
         Set-MetadataValue -File $ps1 -Name 'packageSha256' -Value $newSha
+    }
+    if (-not $CheckOnly -and ($changed -or $stamp -ne (Get-OptionalProperty $state 'remoteStamp') -or $newSha -ne (Get-OptionalProperty $state 'checksum') -or $finalUri -ne (Get-OptionalProperty $state 'url'))) {
+        Save-JsonFile -Path $stateFile -Data ([ordered]@{
+            package      = $id
+            version      = $newVer
+            url          = $finalUri
+            checksum     = $newSha
+            etag         = $head.ETag
+            lastModified = $head.LastModified
+            remoteStamp  = $stamp
+            checkedAt    = (Get-Date).ToString('o')
+        })
     }
 
     if ($changed) {

@@ -6,26 +6,28 @@ Publishes the built packages from .\feed to the Chocolatey community repository 
 .DESCRIPTION
 Needs a chocolatey.org account and its API key (https://community.chocolatey.org/account). Key handling:
 
-* With -ApiKey the key is stored by `choco apikey add` (encrypted with DPAPI in chocolatey.config, admin-only
-  write - run this script elevated). `choco push` is then called WITHOUT any key on its command line, so the
-  key does not show up in process command lines or in chocolatey.log (chocolatey records every command line
+* Preferred: store the key once, encrypted, with `choco apikey add -s https://push.chocolatey.org/ -k <key>`
+  in an elevated prompt (or run this script elevated with -PromptKey and paste it at the hidden prompt), then
+  publish without any key argument. `choco push` is called WITHOUT a key on its command line, so the key
+  does not show up in process command lines or in chocolatey.log (chocolatey records every command line
   there; `choco apikey add` does not log the key).
-* Without -ApiKey the key that is already stored for the source is used (store it once with
-  `choco apikey add -s https://push.chocolatey.org/ -k <key>` in an elevated prompt).
+* -ApiKey stores the key via `choco apikey add` as well, but a key typed on a PowerShell command line stays
+  in the PSReadLine history file in plain text - prefer -PromptKey or a prior `choco apikey add`.
 * The key is never written to this repository or to the log files of this script.
 
 Notes for moderation:
 * `bitdefender-free` and `universal-audio-volt-driver` are new package ids.
 * `tinywall` already exists on the community repository under another maintainer, and a new version of an
   existing id can only be pushed by that package's maintainers. Use -Id to publish only the packages you own:
-      .\publish-community.ps1 -ApiKey '<key>' -Id bitdefender-free,universal-audio-volt-driver
+      .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver
 
 .EXAMPLE
-.\publish-community.ps1 -ApiKey '<key from chocolatey.org/account>'
+.\publish-community.ps1 -PromptKey -Id bitdefender-free,universal-audio-volt-driver
 #>
 [CmdletBinding()]
 param(
     [string]$ApiKey = '',
+    [switch]$PromptKey,
     [string]$Source = 'https://push.chocolatey.org/',
     [string[]]$Id = @(),
     [string]$Feed = ''
@@ -60,18 +62,30 @@ function Invoke-Choco {
 
 # -Id accepts both an array (-Id a,b from PowerShell) and a comma separated string (-Id a,b through -File).
 $ids = @($Id | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($one in $ids) {
+    if ($one -notmatch '^[a-z0-9][a-z0-9._-]*$') { throw "Invalid package id '$one'." }
+}
 
 $all = @(Get-ChildItem -LiteralPath $Feed -Filter '*.nupkg' -File | Sort-Object Name)
 $packages = @()
 foreach ($pkg in $all) {
     if ($ids.Count -eq 0) { $packages += $pkg; continue }
     foreach ($one in $ids) {
-        if ($pkg.Name -like "$one.*") { $packages += $pkg; break }
+        if ($pkg.Name -like ([WildcardPattern]::Escape($one) + '.*')) { $packages += $pkg; break }
     }
 }
 if ($packages.Count -eq 0) { throw "No matching .nupkg files found in '$Feed'." }
 
 # --- API key: store it encrypted once (never on the choco push command line) ---------------------------------
+if ($PromptKey) {
+    $secure = Read-Host -Prompt 'Chocolatey API key (input hidden)' -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        $ApiKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
 $stored = Invoke-Choco -Arguments @('apikey', 'list', '-s', $Source)
 $hasStoredKey = ($stored.Output -match '\(Authenticated\)')
 if ($ApiKey) {

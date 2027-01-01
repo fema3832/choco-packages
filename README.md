@@ -123,7 +123,13 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 * The kit installs **Bitdefender Agent** silently and then starts the **Bitdefender Antivirus Free** product
   setup (`Bitdefender Install Window`) in the logged-on user's session. The kit returns before that setup
   has finished (it takes a few minutes and downloads the current engine/definitions), so on a fresh install
-  the package waits for the product setup (up to 12 minutes) before it continues.
+  the package waits for the product setup (up to 12 minutes) before it continues. If Antivirus Free is still
+  not installed after that wait, the package FAILS with an error (it never reports success with only the
+  Agent installed).
+* **Reboot before reinstalling**: after `choco uninstall bitdefender-free` Bitdefender leaves pending file
+  renames/drivers behind, and the Agent defers the product setup until a reboot. Reinstalling before that
+  reboot ends with "only the Bitdefender Agent is installed" and a failed package install — reboot first,
+  then `choco install bitdefender-free -y --force`.
 * Bitdefender's Agent pushes extra products, most notably **Bitdefender VPN** (and possibly others such as
   Parental Control). The package's `cleanup-bitdefender-extras.ps1` removes **every Bitdefender product
   except Antivirus Free and the Agent** right after the install (after a short grace period) and again on
@@ -132,8 +138,14 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 * **SafePay**: not a separate product, but a browser module embedded in the Bitdefender Security App
   (`C:\Program Files\Bitdefender\Bitdefender Security App\Safepay`, service `BDSafepaySrv`, several hundred
   MB). The cleanup script tries to remove it too, but Bitdefender's self-protection denies the deletion
-  (and re-creates the service) while self-protection is on. After switching self-protection off in
-  Bitdefender (Settings → Protection), the next sweep/install run deletes it.
+  (and re-creates the service) while self-protection is on. A blocked attempt is recorded in
+  `C:\ProgramData\bitdefender-free\cleanup-state.json` and not retried for 7 days, so the running antivirus
+  is not disturbed on every daily sweep. To remove SafePay: switch self-protection off in Bitdefender
+  (Settings → Protection), then run `packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1` from an
+  elevated PowerShell (or wait for the weekly retry).
+* Cleanup safety: the sweep only deletes leftover folders that live below Program Files and are not a
+  Bitdefender base folder (never `C:\Program Files\Bitdefender` itself, `Bitdefender Security`,
+  `Bitdefender Security App` or `Bitdefender Agent`).
 * The Agent may ask you to sign in to (or create) a **Bitdefender Central** account to finish activation of
   the free licence. A reboot is recommended after the first installation so all Bitdefender services start
   cleanly.
@@ -170,13 +182,17 @@ choco apikey add -s https://push.chocolatey.org/ -k '<API key>'
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\publish-community.ps1
-# or store + publish in one go, and/or only the packages whose ids are new / that you own:
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -ApiKey '<API key>' -Id bitdefender-free,universal-audio-volt-driver
+# only the packages whose ids are new / that you own (comma list is split by the script):
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver
+# store the key + publish in one go, with a hidden prompt (nothing in PSReadLine history):
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -PromptKey -Id bitdefender-free,universal-audio-volt-driver
 ```
 
 Do **not** pass the key to `choco push --key` directly: Chocolatey records full command lines in
-`C:\ProgramData\chocolatey\logs\chocolatey.log`. Never commit the key; if it was ever shared or pasted
-somewhere, regenerate it on your chocolatey.org account page after publishing.
+`C:\ProgramData\chocolatey\logs\chocolatey.log`. `-ApiKey '<key>'` also works (stored encrypted via
+`choco apikey add` before publishing) but stays in the PowerShell history file in plain text — prefer a
+prior `choco apikey add` or `-PromptKey`. Never commit the key; if it was ever shared or pasted somewhere,
+regenerate it on your chocolatey.org account page after publishing.
 
 Manual equivalent: `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/` (uses the
 stored key).

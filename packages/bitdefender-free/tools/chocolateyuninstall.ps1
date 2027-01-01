@@ -18,7 +18,7 @@ function Get-BitdefenderUninstallEntries {
         foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
             $props = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
             if (-not $props) { continue }
-            if ((Get-RegistryValue $props 'Publisher') -ne 'Bitdefender') { continue }
+            if ((Get-RegistryValue $props 'Publisher') -notmatch '^Bitdefender') { continue }
             $name = Get-RegistryValue $props 'DisplayName'
             # Only what this package installs: Bitdefender Antivirus Free + the Bitdefender Agent. Other
             # Bitdefender products (paid editions, VPN, ...) are never touched here.

@@ -20,6 +20,7 @@ function Get-RegistryValue {
     if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
     return ''
 }
+
 function Get-BitdefenderArpEntries {
     foreach ($root in $uninstallRoots) {
         if (-not (Test-Path -LiteralPath $root)) { continue }
@@ -43,13 +44,6 @@ function Test-BitdefenderAvFreeInstalled {
     return ($entries.Count -gt 0)
 }
 
-function Get-RegistryValue {
-    param($Item, [Parameter(Mandatory = $true)][string]$Name)
-    if ($null -eq $Item) { return '' }
-    $prop = $Item.PSObject.Properties[$Name]
-    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
-    return ''
-}
 function Get-BitdefenderSetupProcesses {
     # Bitdefender's kit returns after installing the Agent; the Antivirus Free product setup (installer.exe,
     # window "Bitdefender Install Window") is then started by the Agent in the logged-on user's session and
@@ -93,12 +87,15 @@ if (-not $alreadyInstalled) {
             break
         }
     }
-    if ($productReady) {
-        Write-Host 'Bitdefender Antivirus Free product setup finished.'
-        Start-Sleep -Seconds 45   # short grace period for the Agent's extra-product pushes
-    } else {
-        Write-Warning 'Bitdefender Antivirus Free product setup did not report completion within 12 minutes. Continuing; the daily auto-update run will remove unwanted Bitdefender extras later.'
+    if (-not (Test-BitdefenderAvFreeInstalled)) {
+        # Only the Agent got installed. After a previous Bitdefender uninstall the Agent defers the product
+        # setup until the pending file renames / driver state are cleared by a reboot. Fail loudly instead of
+        # letting Chocolatey report a successful install without the antivirus product.
+        throw ('Bitdefender Antivirus Free product setup did not finish within 12 minutes - only the Bitdefender Agent is installed. ' +
+               'After a previous Bitdefender uninstall a reboot is usually required before reinstalling: reboot, then run "choco install bitdefender-free -y --force".')
     }
+    Write-Host 'Bitdefender Antivirus Free product setup finished.'
+    Start-Sleep -Seconds 45   # short grace period for the Agent's extra-product pushes
 }
 
 if (Test-Path -LiteralPath $cleanupScript) {
