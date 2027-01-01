@@ -1,9 +1,8 @@
 name: Refresh Chocolatey package definitions
 
-# Checks the vendors for newer releases and refreshes the package definitions in this repository.
-# Runs on GitHub's runners - no vendor polling happens on the maintainer's PC.
-# The local machine only pulls the refreshed definitions and upgrades its installed packages
-# (sync-local.ps1, scheduled by install-schedule.ps1).
+# Checks the vendors for newer releases, refreshes the package definitions, builds the .nupkg files into
+# feed/ and commits both. Runs on GitHub's runners - no vendor polling, building or re-packing happens on
+# the PC: there you only run `git pull --ff-only` and `choco upgrade <id> -y`.
 
 on:
   schedule:

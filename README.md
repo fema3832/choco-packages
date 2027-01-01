@@ -97,6 +97,10 @@ powershell -ExecutionPolicy Bypass -File .\update.ps1 -CheckOnly   # report only
 powershell -ExecutionPolicy Bypass -File .\update.ps1 -Force       # re-download / re-hash vendors
 ```
 
+When you edit or bump `packages/` by hand, run `build.ps1` and commit `packages/` **and** `feed/` together:
+a GitHub Actions run without a vendor change does not rebuild the feed, so a hand-edited definition would
+otherwise ship with the old `.nupkg` until the next vendor change.
+
 Logs: `logs\update-<timestamp>.log` (GitHub Actions artifact; newest 30 kept when run locally).
 
 Notes:
