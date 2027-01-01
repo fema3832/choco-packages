@@ -9,7 +9,7 @@ Draws three 128x128 PNG icons with System.Drawing (no external dependencies, det
   universal-audio-volt-driver.png dark rounded square + "UA" and "VOLT"
   tinywall.png                    slate rounded square with a brick wall
 
-The PNGs are committed; the nuspecs point at them via raw.githubusercontent.com. Re-run this script after
+The PNGs are committed; the nuspecs point at them via the jsDelivr GitHub CDN. Re-run this script after
 changing a design and commit the regenerated PNGs.
 
 .EXAMPLE

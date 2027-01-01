@@ -11,13 +11,18 @@
     <projectSourceUrl>https://github.com/pylorak/TinyWall</projectSourceUrl>
     <bugTrackerUrl>https://github.com/pylorak/TinyWall/issues</bugTrackerUrl>
     <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/tinywall-maintained</packageSourceUrl>
-    <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/tinywall.png</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/fema3832/choco-packages@master/icons/tinywall.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>TinyWall is a free, lightweight and non-intrusive firewall for Windows. It blocks all
 connections by default and lets you whitelist applications from its tray menu instead of showing popups.
 
 Installed from the official MSI (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM)
 with Chocolatey's built-in MSI helper (`Install-ChocolateyPackage`, `/qn /norestart`).
+
+Pinned checksum note: the TinyWall MSI URLs have no version in them, so when a new TinyWall is released the
+pinned SHA256 stops matching until the package is refreshed. The package's GitHub Actions workflow checks the
+vendor URLs daily and automatically builds a new package version with the new SHA256 and the MSI
+ProductVersion as the package version.
 
 Requirements (enforced by the vendor MSI's own launch conditions): Windows 10 version 21H2 (build 19044) or
 newer (or Windows 11), and .NET Framework 4.8 or later. Windows Server 2019 (build 17763, the OS of the

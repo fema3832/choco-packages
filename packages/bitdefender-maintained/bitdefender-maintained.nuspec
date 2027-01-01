@@ -10,7 +10,7 @@
     <licenseUrl>https://www.bitdefender.com/site/view/legal-terms.html</licenseUrl>
     <docsUrl>https://www.bitdefender.com/consumer/support/</docsUrl>
     <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/bitdefender-maintained</packageSourceUrl>
-    <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/bitdefender-maintained.png</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/fema3832/choco-packages@master/icons/bitdefender-maintained.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Bitdefender Antivirus Free for Windows, installed with Bitdefender's official online kit
 (`bitdefender_avfree.exe` from download.bitdefender.com) verified by SHA256.
@@ -18,6 +18,11 @@
 The kit always fetches the current Bitdefender Agent and Antivirus Free build during installation, so the
 package version is date based (`yyyy.M.d` taken from the installer's HTTP Last-Modified header) and is
 bumped automatically by `update.ps1` whenever Bitdefender publishes a new kit.
+
+Pinned checksum note: the Bitdefender download URL has no version in it, so when Bitdefender replaces the
+installer the pinned SHA256 stops matching (Chocolatey then refuses to install the changed file). The
+package's GitHub Actions workflow checks the vendor URL daily and, as soon as the file changes, builds and
+commits a new package version with the new SHA256 and date-based version automatically.
 
 Package id note: this package is published as `bitdefender-maintained`. The short id `bitdefender-free` was
 free, but it is easy to confuse with the older, unrelated `bitdefenderavfree` package (Bitdefender Antivirus
