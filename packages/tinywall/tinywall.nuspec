@@ -8,6 +8,8 @@
     <owners>fema3832</owners>
     <projectUrl>https://tinywall.pados.hu/</projectUrl>
     <licenseUrl>https://www.gnu.org/licenses/gpl-3.0.html</licenseUrl>
+    <projectSourceUrl>https://github.com/pylorak/TinyWall</projectSourceUrl>
+    <bugTrackerUrl>https://github.com/pylorak/TinyWall/issues</bugTrackerUrl>
     <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/tinywall</packageSourceUrl>
     <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/tinywall.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
