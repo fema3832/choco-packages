@@ -25,11 +25,20 @@ SafePay module of the Bitdefender Security App is not needed either. This script
 The script is idempotent, prints one line per action (normal output, so callers can log it) and can be run
 by the package install script, by update.ps1 (daily sweep) or manually in an elevated PowerShell.
 
+.PARAMETER Force
+Also retry the SafePay removal within the 7-day back-off window. Use it right after switching Bitdefender's
+self-protection off.
+
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File cleanup-bitdefender-extras.ps1
+
+.EXAMPLE
+powershell -ExecutionPolicy Bypass -File cleanup-bitdefender-extras.ps1 -Force
 #>
 [CmdletBinding()]
-param()
+param(
+    [switch]$Force
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -259,7 +268,7 @@ function Remove-BitdefenderSafepay {
     $state = Get-CleanupState
     $previous = $null
     if ($state) { $previous = $state.PSObject.Properties['safepay'] }
-    if ($previous -and $previous.Value) {
+    if (-not $Force -and $previous -and $previous.Value) {
         $blocked = $previous.Value.PSObject.Properties['blocked']
         $oldStamp = $previous.Value.PSObject.Properties['stamp']
         $lastAttempt = $previous.Value.PSObject.Properties['lastAttempt']
@@ -267,7 +276,7 @@ function Remove-BitdefenderSafepay {
             $attempted = [datetime]::MinValue
             if ([datetime]::TryParse([string]$lastAttempt.Value, [ref]$attempted)) {
                 if (((Get-Date) - $attempted).TotalDays -lt 7) {
-                    Write-CleanupMessage 'SafePay removal is still blocked by Bitdefender self-protection (attempted recently) - skipping to avoid disturbing the antivirus. Switch self-protection off in Bitdefender (Settings > Protection) and run this script manually, or wait for the weekly retry.'
+                    Write-CleanupMessage 'SafePay removal is still blocked by Bitdefender self-protection (attempted recently) - skipping to avoid disturbing the antivirus. Switch self-protection off in Bitdefender (Settings > Protection) and run this script manually with -Force, or wait for the weekly retry.'
                     return
                 }
             }

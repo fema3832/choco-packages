@@ -2,13 +2,14 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>bitdefender-free</id>
-    <version>2026.12.18</version>
+    <version>2026.12.18.1</version>
     <title>Bitdefender Antivirus Free</title>
     <authors>Bitdefender</authors>
     <owners>fema3832</owners>
     <projectUrl>https://www.bitdefender.com/en-us/consumer/free-antivirus</projectUrl>
     <licenseUrl>https://www.bitdefender.com/site/view/legal-terms.html</licenseUrl>
     <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/bitdefender-free</packageSourceUrl>
+    <iconUrl>https://raw.githubusercontent.com/fema3832/choco-packages/master/icons/bitdefender-free.png</iconUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Bitdefender Antivirus Free for Windows, installed with Bitdefender's official online kit
 (`bitdefender_avfree.exe` from download.bitdefender.com) verified by SHA256.
