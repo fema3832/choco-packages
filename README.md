@@ -146,21 +146,26 @@ C:\ProgramData\UAVoltDriver\
 Runs Bitdefender's official online kit with `/silent`, then automatically removes the extras Bitdefender
 bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 
-* The kit installs **Bitdefender Agent** silently and then starts the **Bitdefender Antivirus Free** product
-  setup (`Bitdefender Install Window`) in the logged-on user's session. The kit returns before that setup
-  has finished (it takes a few minutes and downloads the current engine/definitions), so on a fresh install
-  the package waits for the product setup (up to 12 minutes) before it continues. If Antivirus Free is still
-  not installed after that wait, the package FAILS with an error (it never reports success with only the
-  Agent installed).
+* **Not a completely unattended install (`notsilent`)**: the kit's `/silent` switch only silences the
+  **Bitdefender Agent** installation. The **Bitdefender Antivirus Free** product setup (`Bitdefender Install
+  Window`) is then started by the Agent in the logged-on user's desktop session, takes a few minutes, downloads
+  the engine and may ask for a Bitdefender Central sign-in to finish activation.
+* On **Windows 10/11 desktops** (interactive session) the package waits for the product setup (up to 12
+  minutes) and FAILS if Antivirus Free is still missing afterwards (e.g. after a previous uninstall without a
+  reboot in between).
+* On **Windows Server / non-interactive sessions** (e.g. the Chocolatey verifier's container) the product
+  setup cannot run: the package then only completes the vendor's silent Agent installation, logs a warning
+  and returns success - it does not wait for or fail on the product setup there.
 * **Reboot before reinstalling**: after `choco uninstall bitdefender-free` Bitdefender leaves pending file
   renames/drivers behind, and the Agent defers the product setup until a reboot. Reinstalling before that
   reboot ends with "only the Bitdefender Agent is installed" and a failed package install — reboot first,
   then `choco install bitdefender-free -y --force`.
 * Bitdefender's Agent pushes extra products, most notably **Bitdefender VPN** (and possibly others such as
   Parental Control). The package's `cleanup-bitdefender-extras.ps1` removes **every Bitdefender product
-  except Antivirus Free and the Agent** right after the install (after a short grace period) and again on
-  every daily auto-update run — i.e. if Bitdefender brings VPN back with an update, the next sweep removes
-  it again.
+  except Antivirus Free and the Agent** right after the install/upgrade of the package (after a short grace
+  period on fresh installs). If Bitdefender pushes an extra product later (e.g. with a product update), run
+  `packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1` from an elevated PowerShell - it is safe
+  to run repeatedly (and can be scheduled if wanted).
 * **SafePay**: not a separate product, but a browser module embedded in the Bitdefender Security App
   (`C:\Program Files\Bitdefender\Bitdefender Security App\Safepay`, service `BDSafepaySrv`, several hundred
   MB). The cleanup script tries to remove it too, but Bitdefender's self-protection denies the deletion
