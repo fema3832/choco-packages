@@ -146,10 +146,10 @@ C:\ProgramData\UAVoltDriver\
 Runs Bitdefender's official online kit with `/silent`, then automatically removes the extras Bitdefender
 bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 
-* **Community id**: an older, unmaintained `bitdefenderavfree` package (Bitdefender Antivirus Free Edition
-  1.0.20.1083, published 2013, legacy standalone installer with a dead download URL) exists on the Chocolatey
-  community repository; this one is a separate, actively maintained package published under its own id
-  `bitdefender-free`.
+* **Community id**: an older `bitdefenderavfree` package (Bitdefender Antivirus Free Edition 1.0.20.1083,
+  published 2013-10-13, legacy standalone installer whose download URL returns HTTP 404) exists on the
+  Chocolatey community repository; this one is a separate, actively maintained package published under its
+  own id `bitdefender-free`.
 
 * **Not a completely unattended install (`notsilent`)**: the kit's `/silent` switch only silences the
   **Bitdefender Agent** installation. The **Bitdefender Antivirus Free** product setup (`Bitdefender Install
