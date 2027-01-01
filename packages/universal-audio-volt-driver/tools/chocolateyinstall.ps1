@@ -7,10 +7,11 @@ $packageSha256    = 'EDA55EB40A0205E33D18342A77BDE49BE364E5F7C89CD72E240AD436D9D
 $packageSourceUrl = 'https://www.uaudio.com/apps/volt-control/win/installer'
 #endregion
 
-$toolsDir    = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $extractRoot = Join-Path $env:ProgramData 'UAVoltDriver'
 $stateFile   = Join-Path $extractRoot 'state.json'
-$sevenZip    = Join-Path $env:ChocolateyInstall 'tools\7z.exe'
+$chocoHome   = $env:ChocolateyInstall
+if (-not $chocoHome) { $chocoHome = 'C:\ProgramData\chocolatey' }
+$sevenZip    = Join-Path $chocoHome 'tools\7z.exe'
 if (-not (Test-Path -LiteralPath $sevenZip)) { throw "7-Zip not found at '$sevenZip' (shipped with Chocolatey)." }
 
 function Get-MsiProperties {
@@ -30,6 +31,14 @@ function Get-MsiProperties {
     return $map
 }
 
+function Get-RegistryValue {
+    param($Item, [Parameter(Mandatory = $true)][string]$Name)
+    if ($null -eq $Item) { return '' }
+    $prop = $Item.PSObject.Properties[$Name]
+    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
+    return ''
+}
+
 function Get-InstalledMsiVersion {
     param([Parameter(Mandatory = $true)][string]$ProductCode)
     foreach ($root in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -37,8 +46,23 @@ function Get-InstalledMsiVersion {
         $key = Join-Path $root $ProductCode
         if (Test-Path -LiteralPath $key) {
             $props = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
-            if ($props -and $props.DisplayVersion) { return [string]$props.DisplayVersion }
+            $displayVersion = Get-RegistryValue $props 'DisplayVersion'
+            if ($displayVersion) { return $displayVersion }
         }
+    }
+    return $null
+}
+
+function Get-InstalledVoltDriverInfo {
+    # Fallback for the case that a driver release uses a different MSI ProductCode than this MSI.
+    $root = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    if (-not (Test-Path -LiteralPath $root)) { return $null }
+    foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+        $p = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+        if (-not $p) { continue }
+        if ((Get-RegistryValue $p 'Publisher') -notmatch '^Universal Audio') { continue }
+        if ((Get-RegistryValue $p 'DisplayName') -notmatch '^Universal Audio Volt Driver') { continue }
+        return [pscustomobject]@{ ProductCode = [string]$key.PSChildName; Version = (Get-RegistryValue $p 'DisplayVersion') }
     }
     return $null
 }
@@ -145,6 +169,11 @@ try {
 
     # 4) Install the driver MSI only when needed (same MSI UA Connect installs).
     $installedVersion = Get-InstalledMsiVersion -ProductCode $productCode
+    $sameProductInstalled = [bool]$installedVersion
+    if (-not $installedVersion) {
+        $other = Get-InstalledVoltDriverInfo
+        if ($other) { $installedVersion = $other.Version }
+    }
     $wasInstalledByPackage = [bool]($prevState -and $prevState.installedByPackage -eq $true)
     $installedByPackage = $false
     $needInstall = $true
@@ -159,8 +188,14 @@ try {
     if ($needInstall) {
         Write-Host "Installing $productName $msiVersion (currently installed: $(if ($installedVersion) { $installedVersion } else { 'none' }))"
         $msiLog = Join-Path $env:TEMP "$($env:ChocolateyPackageName).driver.install.log"
+        $msiArgs = "/qn /norestart /l*v `"$msiLog`""
+        if ($sameProductInstalled) {
+            # Same MSI ProductCode is already installed with an older version: this is a minor-upgrade style
+            # reinstall, otherwise msiexec refuses with 1638 (another version is already installed).
+            $msiArgs = "/qn /norestart REINSTALLMODE=vomus REINSTALL=ALL /l*v `"$msiLog`""
+        }
         Install-ChocolateyInstallPackage -PackageName $env:ChocolateyPackageName -FileType 'msi' -File $msi.FullName `
-            -SilentArgs "/qn /norestart /l*v `"$msiLog`"" -ValidExitCodes @(0, 3010, 1641)
+            -SilentArgs $msiArgs -ValidExitCodes @(0, 3010, 1641)
         $installedByPackage = $true
     } else {
         Write-Host "$productName $installedVersion is already installed (package MSI version: $msiVersion) - driver installation skipped."

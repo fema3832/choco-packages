@@ -1,8 +1,8 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-Refreshes the local Chocolatey package definitions from the vendors' latest artefacts and optionally
-upgrades the installed managed packages.
+Refreshes the local Chocolatey package definitions from the vendors' latest artefacts, removes unwanted
+Bitdefender extras and optionally upgrades the installed managed packages.
 
 .DESCRIPTION
 For every managed package the latest vendor artefact is resolved (version, URL, SHA256):
@@ -11,14 +11,20 @@ For every managed package the latest vendor artefact is resolved (version, URL, 
   tinywall                     tinywall.pados.hu MSI (x86/x64 + arm64: MSI ProductVersion + SHA256)
   universal-audio-volt-driver  uaudio.com/apps/volt-control/win/installer redirect (Volt_Control_<ver>_Win.zip)
 
-When something changed, the package metadata is rewritten (nuspec <version> and the PACKAGE-METADATA block
-of tools\chocolateyinstall.ps1) and all packages are re-packed into .\feed (build.ps1).
+When something changed, the package metadata is rewritten (nuspec <version> / <releaseNotes> and the
+PACKAGE-METADATA block of tools\chocolateyinstall.ps1) and all packages are re-packed into .\feed
+(build.ps1).
+
+Every run also sweeps the Bitdefender extras (Bitdefender VPN and any other product that Bitdefender's Agent
+pushes next to Antivirus Free, plus the embedded SafePay module) with
+packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1 - only when Bitdefender Antivirus Free is
+installed.
 
 With -InstallUpdates every managed package that is currently installed is upgraded from the local feed with
 `choco upgrade <id> -y --source .\feed` (packages that are not installed are left alone).
 
 Re-running the script without -Force is cheap and idempotent; this is what the scheduled task
-"ChocoPackages-AutoUpdate" runs daily as SYSTEM.
+"ChocoPackages-AutoUpdate" runs daily.
 
 .PARAMETER InstallUpdates
 After refreshing the definitions, run `choco upgrade` for each installed managed package.
@@ -27,7 +33,7 @@ After refreshing the definitions, run `choco upgrade` for each installed managed
 Re-download / re-hash vendor artefacts even when the metadata says nothing changed.
 
 .PARAMETER CheckOnly
-Report what would change without modifying any file, packing or upgrading.
+Report what would change without modifying any file, packing, cleaning up or upgrading.
 #>
 [CmdletBinding()]
 param(
@@ -45,8 +51,11 @@ $Root     = $PSScriptRoot
 $Feed     = Join-Path $Root 'feed'
 $Packages = Join-Path $Root 'packages'
 $Logs     = Join-Path $Root 'logs'
-$ChocoExe = Join-Path $env:ChocolateyInstall 'bin\choco.exe'
-if (-not (Test-Path -LiteralPath $ChocoExe)) { $ChocoExe = 'choco.exe' }
+$ChocoExe = 'choco.exe'
+if ($env:ChocolateyInstall) {
+    $candidate = Join-Path $env:ChocolateyInstall 'bin\choco.exe'
+    if (Test-Path -LiteralPath $candidate) { $ChocoExe = $candidate }
+}
 
 foreach ($d in @($Feed, $Logs)) {
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
@@ -82,6 +91,14 @@ function Get-OptionalProperty {
     return $null
 }
 
+function Get-RegistryValue {
+    param($Item, [Parameter(Mandatory = $true)][string]$Name)
+    if ($null -eq $Item) { return '' }
+    $prop = $Item.PSObject.Properties[$Name]
+    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
+    return ''
+}
+
 function ConvertTo-CompareVersion {
     param([Parameter(Mandatory = $true)][string]$Version)
     $v = $null
@@ -108,6 +125,23 @@ function Set-NuspecVersion {
     if (-not $m.Success) { throw "No <version> element found in '$NuspecPath'." }
     $new = $content.Substring(0, $m.Index) + $m.Groups[1].Value + $Version + $m.Groups[2].Value + $content.Substring($m.Index + $m.Length)
     Write-Utf8NoBom -Path $NuspecPath -Content $new
+}
+
+function Set-NuspecReleaseNotes {
+    param([Parameter(Mandatory = $true)][string]$NuspecPath, [Parameter(Mandatory = $true)][string]$Text)
+    if ($Text -match '[<>&]') { throw 'Release notes text must not contain XML markup characters.' }
+    $content = [IO.File]::ReadAllText($NuspecPath)
+    $element = '<releaseNotes>' + $Text + '</releaseNotes>'
+    $m = [regex]::Match($content, '(?s)<releaseNotes>.*?</releaseNotes>')
+    if ($m.Success) {
+        $updated = $content.Substring(0, $m.Index) + $element + $content.Substring($m.Index + $m.Length)
+    } else {
+        $anchor = [regex]::Match($content, '(?s)</description>')
+        if (-not $anchor.Success) { throw "No </description> element found in '$NuspecPath'." }
+        $cut = $anchor.Index + $anchor.Length
+        $updated = $content.Substring(0, $cut) + "`n    " + $element + $content.Substring($cut)
+    }
+    Write-Utf8NoBom -Path $NuspecPath -Content $updated
 }
 
 function Get-MetadataValue {
@@ -194,6 +228,59 @@ function Get-MsiProductVersion {
     return $version
 }
 
+function Invoke-Choco {
+    # Native command wrapper: choco writes progress/warnings to stderr, which must not become a terminating
+    # NativeCommandError under $ErrorActionPreference = 'Stop' (Windows PowerShell 5.1).
+    param([Parameter(Mandatory = $true)][string[]]$Arguments)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $ChocoExe @Arguments 2>&1 | Out-String
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    return [pscustomobject]@{ Output = [string]$output; ExitCode = [int]$code }
+}
+
+function Test-BitdefenderAvFreeInstalled {
+    $roots = @(
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+    )
+    foreach ($root in $roots) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $p = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if (-not $p) { continue }
+            if ((Get-RegistryValue $p 'Publisher') -notmatch '^Bitdefender') { continue }
+            if ((Get-RegistryValue $p 'DisplayName') -match '^Bitdefender Antivirus Free\b') { return $true }
+        }
+    }
+    return $false
+}
+
+function Invoke-BitdefenderExtrasCleanup {
+    # Bitdefender's Agent can push extra products (VPN, ...) at any time; sweep them on every run.
+    $cleanup = Join-Path $Packages 'bitdefender-free\tools\cleanup-bitdefender-extras.ps1'
+    if (-not (Test-Path -LiteralPath $cleanup)) { return }
+    if (-not (Test-BitdefenderAvFreeInstalled)) {
+        Write-Log 'bitdefender-cleanup : Bitdefender Antivirus Free is not installed - nothing to sweep.'
+        return
+    }
+    Write-Log 'bitdefender-cleanup : sweeping unwanted Bitdefender extras (VPN, SafePay, ...)'
+    try {
+        foreach ($line in @(& $cleanup)) {
+            $text = [string]$line
+            if ($text -match '^WARNING') { Write-Log ("bitdefender-cleanup : " + $text) 'WARN' }
+            else { Write-Log ("bitdefender-cleanup : " + $text) }
+        }
+    } catch {
+        $script:Failures += 'bitdefender-cleanup'
+        Write-Log ("bitdefender-cleanup failed: " + $_.Exception.Message) 'ERROR'
+    }
+}
+
 # ---------------------------------------------------------------------------------------------------------
 # Package refresh: bitdefender-free
 # ---------------------------------------------------------------------------------------------------------
@@ -215,7 +302,7 @@ function Update-BitdefenderFree {
 
     $head = Get-WebHead -Uri $url
     $stamp = "{0}|{1}" -f $head.ETag, $head.LastModified
-    if (-not $Force -and $state -and (Get-OptionalProperty $state 'remoteStamp') -eq $stamp -and (Get-OptionalProperty $state 'checksum') -eq $curSha) {
+    if (-not $Force -and $stamp -ne '|' -and $state -and (Get-OptionalProperty $state 'remoteStamp') -eq $stamp -and (Get-OptionalProperty $state 'checksum') -eq $curSha) {
         Write-Log "$id : up to date ($curVer) - installer unchanged since last check (ETag/Last-Modified match)."
         return [pscustomobject]@{ Id = $id; Version = $curVer; Changed = $false }
     }
@@ -249,6 +336,7 @@ function Update-BitdefenderFree {
 
     if ($changed -and -not $CheckOnly) {
         Set-NuspecVersion -NuspecPath $nuspec -Version $newVer
+        Set-NuspecReleaseNotes -NuspecPath $nuspec -Text ("Auto-generated by update.ps1: installer $url (Last-Modified: $($head.LastModified)), sha256 $sha.")
         Set-MetadataValue -File $ps1 -Name 'packageVersion' -Value $newVer
         Set-MetadataValue -File $ps1 -Name 'packageSha256' -Value $sha
     }
@@ -276,6 +364,7 @@ function Update-TinyWall {
     $pkgDir = Join-Path $Packages $id
     $ps1 = Join-Path $pkgDir 'tools\chocolateyinstall.ps1'
     $nuspec = Join-Path $pkgDir "$id.nuspec"
+    $stateFile = Join-Path $pkgDir 'state.json'
     $urlCross = 'https://tinywall.pados.hu/files/TinyWall_x86.msi'
     $urlArm = 'https://tinywall.pados.hu/files/TinyWall_arm64.msi'
 
@@ -284,6 +373,19 @@ function Update-TinyWall {
     $curShaArm = Get-MetadataValue $ps1 'packageSha256Arm64'
     $curUrl = Get-MetadataValue $ps1 'packageUrl'
     $curUrlArm = Get-MetadataValue $ps1 'packageUrlArm64'
+    $state = $null
+    if (Test-Path -LiteralPath $stateFile) {
+        try { $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json } catch { $state = $null }
+    }
+
+    $headCross = Get-WebHead -Uri $urlCross
+    $headArm = Get-WebHead -Uri $urlArm
+    $stamp = "{0}|{1}|{2}|{3}" -f $headCross.ETag, $headCross.LastModified, $headArm.ETag, $headArm.LastModified
+    if (-not $Force -and $stamp -ne '|||' -and $state -and (Get-OptionalProperty $state 'remoteStamp') -eq $stamp -and
+        (Get-OptionalProperty $state 'checksum') -eq $curSha -and (Get-OptionalProperty $state 'checksumArm64') -eq $curShaArm) {
+        Write-Log "$id : up to date ($curVer) - MSIs unchanged since last check (ETag/Last-Modified match)."
+        return [pscustomobject]@{ Id = $id; Version = $curVer; Changed = $false }
+    }
 
     $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("chocopkg-tw-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
@@ -311,11 +413,23 @@ function Update-TinyWall {
 
     if ($changed -and -not $CheckOnly) {
         Set-NuspecVersion -NuspecPath $nuspec -Version $newVer
+        Set-NuspecReleaseNotes -NuspecPath $nuspec -Text ("Auto-generated by update.ps1: TinyWall MSI ProductVersion $msiVer, x86/x64 sha256 $sha, arm64 sha256 $shaArm.")
         Set-MetadataValue -File $ps1 -Name 'packageVersion' -Value $newVer
         Set-MetadataValue -File $ps1 -Name 'packageUrl' -Value $urlCross
         Set-MetadataValue -File $ps1 -Name 'packageSha256' -Value $sha
         Set-MetadataValue -File $ps1 -Name 'packageUrlArm64' -Value $urlArm
         Set-MetadataValue -File $ps1 -Name 'packageSha256Arm64' -Value $shaArm
+    }
+    if (-not $CheckOnly -and ($changed -or $stamp -ne (Get-OptionalProperty $state 'remoteStamp') -or $sha -ne (Get-OptionalProperty $state 'checksum') -or $shaArm -ne (Get-OptionalProperty $state 'checksumArm64'))) {
+        Save-JsonFile -Path $stateFile -Data ([ordered]@{
+            package          = $id
+            version          = $newVer
+            msiVersion       = $msiVer
+            checksum         = $sha
+            checksumArm64    = $shaArm
+            remoteStamp      = $stamp
+            checkedAt        = (Get-Date).ToString('o')
+        })
     }
 
     if ($changed) {
@@ -362,6 +476,7 @@ function Update-VoltDriver {
 
     if ($changed -and -not $CheckOnly) {
         Set-NuspecVersion -NuspecPath $nuspec -Version $newVer
+        Set-NuspecReleaseNotes -NuspecPath $nuspec -Text ("Auto-generated by update.ps1: $finalUri (sha256 $newSha).")
         Set-MetadataValue -File $ps1 -Name 'packageVersion' -Value $newVer
         Set-MetadataValue -File $ps1 -Name 'packageUrl' -Value $finalUri
         Set-MetadataValue -File $ps1 -Name 'packageSha256' -Value $newSha
@@ -382,9 +497,9 @@ function Update-VoltDriver {
 Write-Log ("=== update.ps1 start (InstallUpdates={0}, Force={1}, CheckOnly={2}) ===" -f $InstallUpdates, $Force, $CheckOnly)
 
 $managed = @(
-    [pscustomobject]@{ Id = 'bitdefender-free';               Fn = 'Update-BitdefenderFree' },
-    [pscustomobject]@{ Id = 'tinywall';                       Fn = 'Update-TinyWall' },
-    [pscustomobject]@{ Id = 'universal-audio-volt-driver';    Fn = 'Update-VoltDriver' }
+    [pscustomobject]@{ Id = 'bitdefender-free';            Fn = 'Update-BitdefenderFree' },
+    [pscustomobject]@{ Id = 'tinywall';                    Fn = 'Update-TinyWall' },
+    [pscustomobject]@{ Id = 'universal-audio-volt-driver'; Fn = 'Update-VoltDriver' }
 )
 
 $changedIds = @()
@@ -429,10 +544,15 @@ if (-not $CheckOnly) {
 
 if ($InstallUpdates -and -not $CheckOnly) {
     $installed = @{}
-    $listOut = & $ChocoExe list --limit-output 2>$null
-    foreach ($line in @($listOut)) {
-        $parts = ([string]$line).Trim() -split '\|'
-        if ($parts.Count -ge 2 -and $parts[0]) { $installed[$parts[0].ToLowerInvariant()] = $parts[1] }
+    $list = Invoke-Choco -Arguments @('list', '--limit-output')
+    if ($list.ExitCode -eq 0) {
+        foreach ($line in @($list.Output -split "`r?`n")) {
+            $parts = $line.Trim() -split '\|'
+            if ($parts.Count -ge 2 -and $parts[0]) { $installed[$parts[0].ToLowerInvariant()] = $parts[1] }
+        }
+    } else {
+        Write-Log ("choco list failed (exit {0}): {1}" -f $list.ExitCode, ($list.Output -replace '\s+', ' ')) 'ERROR'
+        $script:Failures += 'choco-list'
     }
 
     foreach ($c in $managed) {
@@ -442,16 +562,24 @@ if ($InstallUpdates -and -not $CheckOnly) {
             continue
         }
         Write-Log ("{0} : choco upgrade (installed {1}, source {2})..." -f $id, $installed[$id], $Feed)
-        $out = & $ChocoExe upgrade $id -y --source $Feed --no-progress --limit-output 2>&1 | Out-String
-        $code = $LASTEXITCODE
-        if ($code -eq 0 -or $code -eq 1641 -or $code -eq 3010) {
-            $summary = (($out -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 1)
-            Write-Log ("{0} : choco upgrade finished (exit {1}) {2}" -f $id, $code, $summary)
-        } else {
+        try {
+            $up = Invoke-Choco -Arguments @('upgrade', $id, '-y', '--source', $Feed, '--no-progress', '--limit-output')
+            if ($up.ExitCode -eq 0 -or $up.ExitCode -eq 1641 -or $up.ExitCode -eq 3010) {
+                $summary = ((@($up.Output -split "`r?`n") | Where-Object { $_.Trim() }) | Select-Object -Last 1)
+                Write-Log ("{0} : choco upgrade finished (exit {1}) {2}" -f $id, $up.ExitCode, ([string]$summary).Trim())
+            } else {
+                $script:Failures += "upgrade:$id"
+                Write-Log ("{0} : choco upgrade FAILED (exit {1}): {2}" -f $id, $up.ExitCode, (($up.Output -replace '\s+', ' ').Trim())) 'ERROR'
+            }
+        } catch {
             $script:Failures += "upgrade:$id"
-            Write-Log ("{0} : choco upgrade FAILED (exit {1}): {2}" -f $id, $code, (($out -replace '\s+', ' ').Trim())) 'ERROR'
+            Write-Log ("{0} : choco upgrade crashed: {1}" -f $id, $_.Exception.Message) 'ERROR'
         }
     }
+}
+
+if (-not $CheckOnly) {
+    Invoke-BitdefenderExtrasCleanup
 }
 
 # Keep the log folder small (newest 30 runs).

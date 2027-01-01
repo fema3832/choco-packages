@@ -3,9 +3,15 @@ feed/*.nupkg
 feed/*.nupkg.checksum
 logs/
 
+# per-machine ETag/Last-Modified caches written by update.ps1
+packages/*/state.json
+
 # OS / editor junk
 *.log
 *.tmp
 Thumbs.db
 desktop.ini
 .vs/
+
+# tool scratch
+.playwright-cli/

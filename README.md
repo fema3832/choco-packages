@@ -48,8 +48,9 @@ choco install bitdefender-free -y            # read the Bitdefender note below f
 
 ## Auto-update
 
-`update.ps1` (what the scheduled task `ChocoPackages-AutoUpdate` runs daily at 03:30 as `SYSTEM`, and
-catches up after a missed run):
+`update.ps1` (what the scheduled task `ChocoPackages-AutoUpdate` runs daily at 03:30 and at logon as the
+current user with highest privileges — interactive on purpose, because Bitdefender's product setup needs the
+user session — and catches up after a missed run):
 
 1. resolves the latest vendor artefact for each package:
    - `bitdefender-free`: `HEAD` on the kit URL → `ETag`/`Last-Modified`; only when they changed it downloads
@@ -61,7 +62,11 @@ catches up after a missed run):
 2. on any change rewrites the nuspec `<version>` and the `PACKAGE-METADATA` block of `tools\chocolateyinstall.ps1`
    and re-packs all packages into `feed\` (`build.ps1`, also called directly to (re)build the feed);
 3. with `-InstallUpdates` runs `choco upgrade <id> -y --source .\feed` for every managed package that is
-   installed (packages that are not installed are skipped — they are picked up automatically once installed).
+   installed (packages that are not installed are skipped — they are picked up automatically once installed);
+4. sweeps unwanted Bitdefender extras when Bitdefender Antivirus Free is installed:
+   `packages\bitdefender-free\tools\cleanup-bitdefender-extras.ps1` uninstalls every Bitdefender product that
+   is not Antivirus Free / Agent (e.g. Bitdefender VPN, which Bitdefender's Agent keeps pushing) and tries to
+   remove the embedded SafePay module (see the Bitdefender note below).
 
 Manual runs:
 
@@ -78,7 +83,7 @@ Logs land in `logs\update-<timestamp>.log`. Inspect / trigger the task (elevated
 Notes:
 
 - The updater needs internet access. If **TinyWall** is installed, whitelist `powershell.exe` in TinyWall
-  (or allow the task another way) so the SYSTEM-scheduled updater can download; otherwise the task log will
+  (or allow the task another way) so the scheduled updater can download; otherwise the task log will
   show the failed downloads.
 - `choco upgrade` only ever installs a higher version than the installed one; the feed keeps only the newest
   `.nupkg` per package id.
@@ -112,17 +117,30 @@ C:\ProgramData\UAVoltDriver\
 
 ### bitdefender-free
 
-Runs Bitdefender's official online kit with `/silent`. Keep Bitdefender's behaviour in mind:
+Runs Bitdefender's official online kit with `/silent`, then automatically removes the extras Bitdefender
+bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
 
-* The kit first installs **Bitdefender Agent** silently and then starts the **Bitdefender Antivirus Free**
-  product setup (`Bitdefender Install Window`) in the logged-on user's session; the kit returns before the
-  product setup has finished (it takes a few minutes and downloads the current engine/definitions).
+* The kit installs **Bitdefender Agent** silently and then starts the **Bitdefender Antivirus Free** product
+  setup (`Bitdefender Install Window`) in the logged-on user's session. The kit returns before that setup
+  has finished (it takes a few minutes and downloads the current engine/definitions), so on a fresh install
+  the package waits for the product setup (up to 12 minutes) before it continues.
+* Bitdefender's Agent pushes extra products, most notably **Bitdefender VPN** (and possibly others such as
+  Parental Control). The package's `cleanup-bitdefender-extras.ps1` removes **every Bitdefender product
+  except Antivirus Free and the Agent** right after the install (after a short grace period) and again on
+  every daily auto-update run — i.e. if Bitdefender brings VPN back with an update, the next sweep removes
+  it again.
+* **SafePay**: not a separate product, but a browser module embedded in the Bitdefender Security App
+  (`C:\Program Files\Bitdefender\Bitdefender Security App\Safepay`, service `BDSafepaySrv`, several hundred
+  MB). The cleanup script tries to remove it too, but Bitdefender's self-protection denies the deletion
+  (and re-creates the service) while self-protection is on. After switching self-protection off in
+  Bitdefender (Settings → Protection), the next sweep/install run deletes it.
 * The Agent may ask you to sign in to (or create) a **Bitdefender Central** account to finish activation of
-  the free licence, and it can auto-install **Bitdefender VPN** (a Bitdefender promotion, not part of this
-  package). To remove that extra product: `"C:\Program Files\Bitdefender\Bitdefender VPN\installer\installer.exe" /uninstall /silent`.
-* After the first install a reboot is recommended so all Bitdefender services/drivers start cleanly.
-* Silent uninstall (`choco uninstall bitdefender-free -y`) uses each Bitdefender entry's own uninstaller with
-  `/uninstall /silent` — the antivirus product first, then the Agent.
+  the free licence. A reboot is recommended after the first installation so all Bitdefender services start
+  cleanly.
+* Silent uninstall (`choco uninstall bitdefender-free -y`) uses Bitdefender's own uninstaller with
+  `/uninstall /silent` — the Antivirus Free product first (if it is still listed afterwards the script fails
+  and leaves the Agent in place), then the Agent. Only Antivirus Free and the Agent are ever touched, never
+  a paid Bitdefender edition or other Bitdefender product.
 
 ### tinywall
 
@@ -140,15 +158,28 @@ The built packages in `feed\` are standard `.nupkg` files. To push them to
 
 1. create/sign in to a Chocolatey account and copy the API key from
    <https://community.chocolatey.org/account>;
-2. push with the helper script (the key is only passed to `choco push --key`, never stored here):
+2. store the key **once**, encrypted, with Chocolatey's own key store (elevated prompt; Chocolatey encrypts
+   it with DPAPI into `chocolatey.config`, and `choco apikey add` does not write it to `chocolatey.log`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -ApiKey '<API key>'
-# or only the packages whose ids you own / that are new:
+choco apikey add -s https://push.chocolatey.org/ -k '<API key>'
+```
+
+3. publish with the helper script (elevated if you pass `-ApiKey`; `choco push` itself runs **without** a key
+   on its command line, so the key never shows up in process lists or in `chocolatey.log`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1
+# or store + publish in one go, and/or only the packages whose ids are new / that you own:
 powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -ApiKey '<API key>' -Id bitdefender-free,universal-audio-volt-driver
 ```
 
-Manual equivalent: `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/ --key <API key>`.
+Do **not** pass the key to `choco push --key` directly: Chocolatey records full command lines in
+`C:\ProgramData\chocolatey\logs\chocolatey.log`. Never commit the key; if it was ever shared or pasted
+somewhere, regenerate it on your chocolatey.org account page after publishing.
+
+Manual equivalent: `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/` (uses the
+stored key).
 
 Community review rules to be aware of: packages must be verified (pinned checksums — done), must not embed
 vendor binaries without distribution rights (these packages download from the vendor — fine), and a **new

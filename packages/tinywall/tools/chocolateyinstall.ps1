@@ -22,7 +22,6 @@ $packageArgs = @{
     url            = $url
     checksum       = $checksum
     checksumType   = 'sha256'
-    softwareName   = 'TinyWall*'
     silentArgs     = "/qn /norestart /l*v `"$env:TEMP\$($env:ChocolateyPackageName).$($env:chocolateyPackageVersion).MsiInstall.log`""
     validExitCodes = @(0, 3010, 1641)
 }

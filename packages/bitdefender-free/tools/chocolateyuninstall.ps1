@@ -1,5 +1,12 @@
 $ErrorActionPreference = 'Stop'
 
+function Get-RegistryValue {
+    param($Item, [Parameter(Mandatory = $true)][string]$Name)
+    if ($null -eq $Item) { return '' }
+    $prop = $Item.PSObject.Properties[$Name]
+    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
+    return ''
+}
 function Get-BitdefenderUninstallEntries {
     $roots = @(
         'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
@@ -11,13 +18,15 @@ function Get-BitdefenderUninstallEntries {
         foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
             $props = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
             if (-not $props) { continue }
-            if ([string]$props.Publisher -ne 'Bitdefender') { continue }
-            $name = [string]$props.DisplayName
-            if ($name -notmatch '^Bitdefender (Antivirus Free|Total Security|Internet Security|Antivirus Plus|Security)\b' -and $name -ne 'Bitdefender Agent') { continue }
+            if ((Get-RegistryValue $props 'Publisher') -ne 'Bitdefender') { continue }
+            $name = Get-RegistryValue $props 'DisplayName'
+            # Only what this package installs: Bitdefender Antivirus Free + the Bitdefender Agent. Other
+            # Bitdefender products (paid editions, VPN, ...) are never touched here.
+            if ($name -notmatch '^Bitdefender Antivirus Free\b' -and $name -ne 'Bitdefender Agent') { continue }
             $entries += [pscustomobject]@{
                 DisplayName = $name
                 IsAgent     = ($name -eq 'Bitdefender Agent')
-                Uninstall   = [string]$props.UninstallString
+                Uninstall   = Get-RegistryValue $props 'UninstallString'
             }
         }
     }
@@ -41,8 +50,11 @@ function Invoke-BitdefenderUninstaller {
     }
     if (-not (Test-Path -LiteralPath $exe)) { throw "Bitdefender uninstaller not found: '$exe'" }
 
-    # Bitdefender's installer.exe understands /uninstall /silent (same switches its own ARP entry uses plus /silent).
-    $arguments = ($existingArgs + ' /uninstall /silent').Trim()
+    # Bitdefender's installer.exe understands /uninstall /silent. The Agent entry already carries /uninstall,
+    # the product entry carries /setup-folder:"CL-27-..." - add only what is missing.
+    $extra = '/uninstall /silent'
+    if ($existingArgs -match '(?i)(^|\s)/uninstall(\s|$)') { $extra = '/silent' }
+    $arguments = ($existingArgs + ' ' + $extra).Trim()
     Write-Host "Uninstalling '$($Entry.DisplayName)': `"$exe`" $arguments"
     Start-ChocolateyProcessAsAdmin -Statements $arguments -ExeToRun $exe -ValidExitCodes @(0, 3010, 1641)
 }
@@ -53,13 +65,14 @@ if ($entries.Count -eq 0) {
     return
 }
 
-# Uninstall the antivirus product first, then the Bitdefender Agent (the agent manages the product).
+# 1) Antivirus Free product first.
 foreach ($entry in @($entries | Where-Object { -not $_.IsAgent })) {
     Invoke-BitdefenderUninstaller -Entry $entry
 }
 
-# Bitdefender's uninstallers can finish asynchronously (a helper process does the real work); wait until the
-# product entry is really gone (max 3 minutes) before touching the agent.
+# Bitdefender's uninstaller can finish asynchronously (a helper process does the real work): wait until the
+# product entry is gone (max 3 minutes). If it is still there, fail before touching the Agent - a half
+# removed product without its Agent would be unmanaged.
 $deadline = (Get-Date).AddMinutes(3)
 while ((Get-Date) -lt $deadline) {
     $remaining = @(Get-BitdefenderUninstallEntries | Where-Object { -not $_.IsAgent })
@@ -68,9 +81,10 @@ while ((Get-Date) -lt $deadline) {
 }
 $stillThere = @(Get-BitdefenderUninstallEntries | Where-Object { -not $_.IsAgent })
 if ($stillThere.Count -gt 0) {
-    Write-Warning ("Bitdefender uninstall still in progress or incomplete for: " + (($stillThere | ForEach-Object { $_.DisplayName }) -join ', '))
+    throw ("Bitdefender Antivirus Free is still installed after the uninstall attempt (" + (($stillThere | ForEach-Object { $_.DisplayName }) -join ', ') + '); the Bitdefender Agent was left in place.')
 }
 
+# 2) Bitdefender Agent (manages the product) - only after the product is gone.
 foreach ($entry in @($entries | Where-Object { $_.IsAgent })) {
     Invoke-BitdefenderUninstaller -Entry $entry
 }

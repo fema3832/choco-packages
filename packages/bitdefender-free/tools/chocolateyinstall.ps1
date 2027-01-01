@@ -6,14 +6,108 @@ $packageUrl     = 'https://download.bitdefender.com/windows/installer/en-us/bitd
 $packageSha256  = '3D730DDE89E94CA5A218B87401396EB825172FBFBAF52587E264432EA7D1A465'
 #endregion
 
+$toolsDir       = Split-Path -Parent $MyInvocation.MyCommand.Definition
+$cleanupScript  = Join-Path $toolsDir 'cleanup-bitdefender-extras.ps1'
+$uninstallRoots = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+)
+
+function Get-RegistryValue {
+    param($Item, [Parameter(Mandatory = $true)][string]$Name)
+    if ($null -eq $Item) { return '' }
+    $prop = $Item.PSObject.Properties[$Name]
+    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
+    return ''
+}
+function Get-BitdefenderArpEntries {
+    foreach ($root in $uninstallRoots) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
+            $p = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+            if (-not $p) { continue }
+            if ((Get-RegistryValue $p 'Publisher') -notmatch '^Bitdefender') { continue }
+            $displayName = Get-RegistryValue $p 'DisplayName'
+            if (-not $displayName) { continue }
+            [pscustomobject]@{
+                DisplayName     = $displayName
+                InstallLocation = Get-RegistryValue $p 'InstallLocation'
+                UninstallString = Get-RegistryValue $p 'UninstallString'
+            }
+        }
+    }
+}
+
+function Test-BitdefenderAvFreeInstalled {
+    $entries = @(Get-BitdefenderArpEntries | Where-Object { $_.DisplayName -match '^Bitdefender Antivirus Free\b' })
+    return ($entries.Count -gt 0)
+}
+
+function Get-RegistryValue {
+    param($Item, [Parameter(Mandatory = $true)][string]$Name)
+    if ($null -eq $Item) { return '' }
+    $prop = $Item.PSObject.Properties[$Name]
+    if ($prop -and $null -ne $prop.Value) { return [string]$prop.Value }
+    return ''
+}
+function Get-BitdefenderSetupProcesses {
+    # Bitdefender's kit returns after installing the Agent; the Antivirus Free product setup (installer.exe,
+    # window "Bitdefender Install Window") is then started by the Agent in the logged-on user's session and
+    # runs for several minutes. (The sign-in window ProductAgentUI is not part of the setup.)
+    $found = @()
+    $candidates = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(installer|agent_launcher|bddeploy|setuppackage)$' })
+    foreach ($proc in $candidates) {
+        $path = $null
+        try { $path = $proc.Path } catch { $path = $null }
+        $title = ''
+        try { $title = [string]$proc.MainWindowTitle } catch { $title = '' }
+        if (($path -and $path -match '\\Bitdefender') -or $title -match '^Bitdefender') { $found += $proc }
+    }
+    return $found
+}
+
+$alreadyInstalled = Test-BitdefenderAvFreeInstalled
+
 $packageArgs = @{
     packageName    = $env:ChocolateyPackageName
     fileType       = 'exe'
     url            = $packageUrl
     checksum       = $packageSha256
     checksumType   = 'sha256'
-    softwareName   = 'Bitdefender Antivirus Free*'
     silentArgs     = '/silent'
     validExitCodes = @(0, 3010, 1641)
 }
 Install-ChocolateyPackage @packageArgs
+
+# --- The Bitdefender kit is asynchronous: it silently installs the Bitdefender Agent and then the Antivirus
+# --- Free product setup runs in the logged-on user's session (a few minutes) while the Agent may push extra
+# --- products (e.g. Bitdefender VPN). Wait for the setup, then remove everything except Antivirus Free + Agent.
+$productReady = $alreadyInstalled
+if (-not $alreadyInstalled) {
+    Write-Host 'Waiting for the Bitdefender Antivirus Free product setup to finish (it runs in the background of your session and takes a few minutes)...'
+    $deadline = (Get-Date).AddMinutes(12)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        if ((Test-BitdefenderAvFreeInstalled) -and (@(Get-BitdefenderSetupProcesses).Count -eq 0)) {
+            $productReady = $true
+            break
+        }
+    }
+    if ($productReady) {
+        Write-Host 'Bitdefender Antivirus Free product setup finished.'
+        Start-Sleep -Seconds 45   # short grace period for the Agent's extra-product pushes
+    } else {
+        Write-Warning 'Bitdefender Antivirus Free product setup did not report completion within 12 minutes. Continuing; the daily auto-update run will remove unwanted Bitdefender extras later.'
+    }
+}
+
+if (Test-Path -LiteralPath $cleanupScript) {
+    & $cleanupScript | ForEach-Object { Write-Host $_ }
+    if ($productReady) {
+        # Second pass after a short settle window, in case the Agent pushed an extra product late.
+        Start-Sleep -Seconds 45
+        & $cleanupScript | ForEach-Object { Write-Host $_ }
+    }
+} else {
+    Write-Warning "Bitdefender extras cleanup script not found: $cleanupScript"
+}
