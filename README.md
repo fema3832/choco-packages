@@ -110,7 +110,12 @@ Notes:
 - `choco upgrade` only ever installs a higher version than the installed one; the feed keeps only the newest
   `.nupkg` per package id.
 - GitHub Actions pushes the refresh commit with the built-in `GITHUB_TOKEN` (`permissions: contents: write`
-  is set in the workflow); Actions must be enabled for the repository.
+  is set in the workflow); Actions must be enabled for the repository. GitHub automatically disables
+  *scheduled* workflows in repositories without any activity for 60 days — run the workflow manually
+  ("Run workflow" / workflow_dispatch) or make a commit to re-enable it.
+- `sync-local.ps1` only fast-forwards (`git merge --ff-only`): do not keep local commits or local edits to
+  tracked package files in this checkout. Add or change packages in a commit and push them to GitHub from a
+  machine with write access; the PC then pulls the refreshed definitions automatically.
 
 ## Package notes
 
