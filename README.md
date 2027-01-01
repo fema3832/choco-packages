@@ -7,7 +7,7 @@ up to date straight from the vendors' official download sources:
 |---|---|---|---|
 | `bitdefender-free` | Bitdefender Antivirus Free | `download.bitdefender.com/windows/installer/en-us/bitdefender_avfree.exe` | HTTP `Last-Modified` date (`yyyy.M.d`) + SHA256 |
 | `universal-audio-volt-driver` | Universal Audio Volt USB audio driver (extraction + conditional install) | `uaudio.com/apps/volt-control/win/installer` → `builds.uaudio.com/apps/Volt_Control/Volt_Control_<v>_Win.zip` | version in the file name + SHA256 |
-| `tinywall` | TinyWall firewall | `tinywall.pados.hu/files/TinyWall_x86.msi` (+ `TinyWall_arm64.msi`) | MSI `ProductVersion` + SHA256 |
+| `tinywall-firewall` | TinyWall firewall | `tinywall.pados.hu/files/TinyWall_x86.msi` (+ `TinyWall_arm64.msi`) | MSI `ProductVersion` + SHA256 |
 
 No binaries are stored in this repository: every package downloads the vendor's official file at install
 time with a pinned URL and SHA256 checksum.
@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File .\install-source.ps1
 
 # 3. install packages from the local feed
 choco install universal-audio-volt-driver -y
-choco install tinywall -y                    # read the TinyWall note below first!
+choco install tinywall-firewall -y           # read the TinyWall note below first!
 choco install bitdefender-free -y            # read the Bitdefender note below first!
 ```
 
@@ -65,7 +65,7 @@ the `.nupkg` files** into `feed\` and commits both to this repository. On the PC
 - resolves the latest vendor artefact for each package:
   - `bitdefender-free`: `HEAD` on the kit URL -> `ETag`/`Last-Modified`; downloads the kit and compares the
     SHA256; a new hash produces a new date version (`yyyy.M.d`, or `.1`, `.2`, ... when the same date changes again);
-  - `tinywall`: downloads both MSIs, reads the MSI `ProductVersion` (package version `x.y.z`) and hashes them;
+  - `tinywall-firewall`: downloads both MSIs, reads the MSI `ProductVersion` (package version `x.y.z`) and hashes them;
   - `universal-audio-volt-driver`: resolves the redirect chain of the official installer link to
     `Volt_Control_<a_b_c_d>_Win.zip` (version `a.b.c.d`), downloads it and hashes it when it changed;
 - a change is decided by the artefact itself (checksum / URL) only - a metadata-only package version bump
@@ -81,7 +81,7 @@ the `.nupkg` files** into `feed\` and commits both to this repository. On the PC
 # get the packages GitHub Actions built (read-only, public repo)
 git -C C:\Users\fema3832\choco-packages pull --ff-only
 # upgrade the installed managed packages from the committed feed
-choco upgrade universal-audio-volt-driver -y      # whatever is installed: bitdefender-free / tinywall / universal-audio-volt-driver
+choco upgrade universal-audio-volt-driver -y      # whatever is installed: bitdefender-free / tinywall-firewall / universal-audio-volt-driver
 ```
 
 `install-source.ps1` (elevated, once) registers the Chocolatey source `choco-packages` -> `.\feed`, so
@@ -186,14 +186,17 @@ bundles next to Antivirus Free. Keep Bitdefender's behaviour in mind:
   and leaves the Agent in place), then the Agent. Only Antivirus Free and the Agent are ever touched, never
   a paid Bitdefender edition or other Bitdefender product.
 
-### tinywall
+### tinywall-firewall (TinyWall)
 
+* Package id is `tinywall-firewall`: the short community repository id `tinywall` already belongs to another
+  maintainer (last updated 2023, TinyWall 3.3.1), so the package is published under this id.
 * Official MSI, architecture-aware (`TinyWall_x86.msi` on x86/x64, `TinyWall_arm64.msi` on Windows on ARM),
-  installed with `/qn /norestart`. MSI major upgrade support means `choco upgrade tinywall` upgrades silently.
+  installed with `/qn /norestart`. MSI major upgrade support means `choco upgrade tinywall-firewall` upgrades
+  silently.
 * **TinyWall blocks network access by default** for every application that is not whitelisted (it
   auto-whitelists a set of well-known applications on install). Do not install it over a remote session and
-  whitelist what you need (browser, games, `powershell.exe` for the auto-updater, …) in the TinyWall tray menu.
-* Silent uninstall (`choco uninstall tinywall -y`) runs `msiexec /x <product code> /qn /norestart`.
+  whitelist what you need (browser, games, `powershell.exe`, `git.exe`, `choco.exe`, …) in the TinyWall tray menu.
+* Silent uninstall (`choco uninstall tinywall-firewall -y`) runs `msiexec /x <product code> /qn /norestart`.
 
 ## Publishing to the Chocolatey community repository
 
@@ -215,9 +218,9 @@ choco apikey add -s https://push.chocolatey.org/ -k '<API key>'
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\publish-community.ps1
 # only the packages whose ids are new / that you own (comma list is split by the script):
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -Id bitdefender-free,universal-audio-volt-driver,tinywall-firewall
 # store the key + publish in one go, with a hidden prompt (nothing in PSReadLine history):
-powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -PromptKey -Id bitdefender-free,universal-audio-volt-driver
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -PromptKey -Id bitdefender-free,universal-audio-volt-driver,tinywall-firewall
 ```
 
 Do **not** pass the key to `choco push --key` directly: Chocolatey records full command lines in
@@ -229,14 +232,14 @@ regenerate it on your chocolatey.org account page after publishing.
 While a package has a version **in moderation and no approved version yet**, chocolatey.org rejects further
 pushes of that id with `403 Forbidden` (see the Chocolatey "Common Errors" docs). Wait for the moderation
 email / approved status on the package page, then run `publish-community.ps1` again for the newer version
-(e.g. the icon-carrying `bitdefender-free 2026.12.18.1` and `universal-audio-volt-driver 1.4.0.90`).
+(e.g. the icon-carrying `universal-audio-volt-driver 1.4.0.91`). When a pending version failed automated
+verification, fix the package and push the **same version** again (resubmission replaces the pending one).
 
 Manual equivalent: `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/` (uses the
 stored key).
 
 Community review rules to be aware of: packages must be verified (pinned checksums — done), must not embed
 vendor binaries without distribution rights (these packages download from the vendor — fine), and a **new
-version of an existing package id can only be pushed by the package's current maintainers**. `tinywall`
-already exists on the community repository under another maintainer, so pushing a new `tinywall` version
-requires that maintainer's cooperation (or publishing under a new id, e.g. `tinywall-firewall`);
-`bitdefender-free` and `universal-audio-volt-driver` are new ids.
+version of an existing package id can only be pushed by the package's current maintainers**. The community id
+`tinywall` already belongs to another maintainer (TinyWall 3.3.1, 2023), so this repository publishes TinyWall
+as `tinywall-firewall`; `bitdefender-free` and `universal-audio-volt-driver` are new ids as well.

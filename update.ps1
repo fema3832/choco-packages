@@ -8,7 +8,7 @@ Bitdefender extras and optionally upgrades the installed managed packages.
 For every managed package the latest vendor artefact is resolved (version, URL, SHA256):
 
   bitdefender-free             download.bitdefender.com online kit (ETag/Last-Modified + SHA256, date version)
-  tinywall                     tinywall.pados.hu MSI (x86/x64 + arm64: MSI ProductVersion + SHA256)
+  tinywall-firewall            tinywall.pados.hu MSI (x86/x64 + arm64: MSI ProductVersion + SHA256)
   universal-audio-volt-driver  uaudio.com/apps/volt-control/win/installer redirect (Volt_Control_<ver>_Win.zip)
 
 When something changed, the package metadata is rewritten (nuspec <version> / <releaseNotes> and the
@@ -359,11 +359,12 @@ function Update-BitdefenderFree {
 }
 
 # ---------------------------------------------------------------------------------------------------------
-# Package refresh: tinywall
+# Package refresh: tinywall-firewall (id differs from the software name: the community id "tinywall" is owned
+# by another maintainer)
 # ---------------------------------------------------------------------------------------------------------
 
 function Update-TinyWall {
-    $id = 'tinywall'
+    $id = 'tinywall-firewall'
     $pkgDir = Join-Path $Packages $id
     $ps1 = Join-Path $pkgDir 'tools\chocolateyinstall.ps1'
     $nuspec = Join-Path $pkgDir "$id.nuspec"
@@ -526,7 +527,7 @@ Write-Log ("=== update.ps1 start (InstallUpdates={0}, Force={1}, CheckOnly={2}) 
 
 $managed = @(
     [pscustomobject]@{ Id = 'bitdefender-free';            Fn = 'Update-BitdefenderFree' },
-    [pscustomobject]@{ Id = 'tinywall';                    Fn = 'Update-TinyWall' },
+    [pscustomobject]@{ Id = 'tinywall-firewall';           Fn = 'Update-TinyWall' },
     [pscustomobject]@{ Id = 'universal-audio-volt-driver'; Fn = 'Update-VoltDriver' }
 )
 
