@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 #region PACKAGE-METADATA (maintained by update.ps1; do not edit by hand)
-$packageVersion   = '1.4.0.90'
+$packageVersion   = '1.4.0.91'
 $packageUrl       = 'https://builds.uaudio.com/apps/Volt_Control/Volt_Control_1_4_0_89_Win.zip'
 $packageSha256    = 'EDA55EB40A0205E33D18342A77BDE49BE364E5F7C89CD72E240AD436D9D4EE04'
 $packageSourceUrl = 'https://www.uaudio.com/apps/volt-control/win/installer'

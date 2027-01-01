@@ -2,7 +2,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>universal-audio-volt-driver</id>
-    <version>1.4.0.90</version>
+    <version>1.4.0.91</version>
     <title>Universal Audio Volt Driver (extraction)</title>
     <authors>Universal Audio</authors>
     <owners>fema3832</owners>
