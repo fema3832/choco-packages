@@ -8,6 +8,7 @@
     <owners>fema3832</owners>
     <projectUrl>https://www.bitdefender.com/en-us/consumer/free-antivirus</projectUrl>
     <licenseUrl>https://www.bitdefender.com/site/view/legal-terms.html</licenseUrl>
+    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/bitdefender-free</packageSourceUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Bitdefender Antivirus Free for Windows, installed with Bitdefender's official online kit
 (`bitdefender_avfree.exe` from download.bitdefender.com) verified by SHA256.

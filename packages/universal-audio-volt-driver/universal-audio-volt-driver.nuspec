@@ -7,6 +7,8 @@
     <authors>Universal Audio</authors>
     <owners>fema3832</owners>
     <projectUrl>https://www.uaudio.com/pages/download-volt</projectUrl>
+    <licenseUrl>https://www.uaudio.com/pages/legal-documents</licenseUrl>
+    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/universal-audio-volt-driver</packageSourceUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Extracts the official Universal Audio Volt USB audio driver package (WDM + ASIO, Thesycon
 TUSBAudio based) from Universal Audio's standalone installer (`https://www.uaudio.com/apps/volt-control/win/installer`,

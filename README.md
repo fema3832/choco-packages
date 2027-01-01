@@ -138,12 +138,21 @@ Runs Bitdefender's official online kit with `/silent`. Keep Bitdefender's behavi
 The built packages in `feed\` are standard `.nupkg` files. To push them to
 [community.chocolatey.org](https://community.chocolatey.org/):
 
-1. create/sign in to a Chocolatey account and copy the API key from your account page;
-2. `choco apikey --key <API_KEY> --source https://push.chocolatey.org/`;
-3. `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/` for each package.
+1. create/sign in to a Chocolatey account and copy the API key from
+   <https://community.chocolatey.org/account>;
+2. push with the helper script (the key is only passed to `choco push --key`, never stored here):
 
-Community review rules to be aware of: packages must be verified (checksums), must not embed vendor binaries
-without distribution rights (these packages download from the vendor — fine), and a **new version of an
-existing package id can only be pushed by the package's current maintainers**. `tinywall` already exists on
-the community repository under another maintainer, so pushing a new `tinywall` version requires that
-maintainer's cooperation (or publishing under a new id, e.g. `tinywall-firewall`).
+```powershell
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -ApiKey '<API key>'
+# or only the packages whose ids you own / that are new:
+powershell -ExecutionPolicy Bypass -File .\publish-community.ps1 -ApiKey '<API key>' -Id bitdefender-free,universal-audio-volt-driver
+```
+
+Manual equivalent: `choco push feed\<id>.<version>.nupkg --source https://push.chocolatey.org/ --key <API key>`.
+
+Community review rules to be aware of: packages must be verified (pinned checksums — done), must not embed
+vendor binaries without distribution rights (these packages download from the vendor — fine), and a **new
+version of an existing package id can only be pushed by the package's current maintainers**. `tinywall`
+already exists on the community repository under another maintainer, so pushing a new `tinywall` version
+requires that maintainer's cooperation (or publishing under a new id, e.g. `tinywall-firewall`);
+`bitdefender-free` and `universal-audio-volt-driver` are new ids.

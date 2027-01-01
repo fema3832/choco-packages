@@ -7,7 +7,8 @@
     <authors>Karoly Pados</authors>
     <owners>fema3832</owners>
     <projectUrl>https://tinywall.pados.hu/</projectUrl>
-    <licenseUrl>https://tinywall.pados.hu/faq.php</licenseUrl>
+    <licenseUrl>https://www.gnu.org/licenses/gpl-3.0.html</licenseUrl>
+    <packageSourceUrl>https://github.com/fema3832/choco-packages/tree/master/packages/tinywall</packageSourceUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>TinyWall is a free, lightweight and non-intrusive firewall for Windows. It blocks all
 connections by default and lets you whitelist applications from its tray menu instead of showing popups.
